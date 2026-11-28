@@ -116,6 +116,8 @@ def main():
     try:
         if args.command == "create":
             result = create(args.root, args.label, confirmed=args.confirm)
+            from canvas_lifecycle import report_after_mutation
+            report_after_mutation(args.root)
         elif args.command == "list":
             result = list_checkpoints(args.root)
         else:
