@@ -5,16 +5,25 @@ from pathlib import Path
 import json, html
 from rn_core import load, validate_state, paths, now, ResearchError
 
-def build(root, *, require_unified=False):
+def build_dashboard_page(root, *, unified_available=True):
+    """Generate only the dashboard, avoiding recursive canvas builds."""
     state=load(root);validate_state(state,strict=True)
     template=Path(__file__).resolve().parent.parent/"templates"/"dashboard.html"
     p=paths(root)
-    payload={"project":state["project"],"items":state["items"],"relations":state["relations"],"sources":state["sources"],"events":state["events"][-80:],"generated_at":now(),"interactive_edits":False,"graph_engine":"native SVG fallback (Archify schema not assumed)"}
-    data=json.dumps(payload,ensure_ascii=False,separators=(",",":"),allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026").replace("\u2028","\\u2028").replace("\u2029","\\u2029")
-    content=template.read_text(encoding="utf-8").replace("__EMBEDDED_STATE_JSON__",data)
-    p["dash"].parent.mkdir(parents=True,exist_ok=True)
-    p["dash"].write_text(content,encoding="utf-8")
-    # Generate the new offline canvas alongside the unchanged SVG fallback.
+    from research_brief import projection
+    from build_canvas import embedded_json
+    from rn_core import atomic_text
+    payload={"project":state["project"],"items":state["items"],"relations":state["relations"],"sources":state["sources"],"events":state["events"][-80:],"generated_at":now(),"interactive_edits":False,"graph_engine":"native SVG fallback (Archify schema not assumed)","brief":projection(root,state)}
+    src=template.read_text(encoding="utf-8")
+    if not unified_available:
+        src=src.replace('href="../canvas/unified.html" id="canvasNav"', 'href="../canvas/index.html" id="canvasNav"')
+    atomic_text(p["dash"],src.replace("__EMBEDDED_STATE_JSON__",embedded_json(payload)))
+    return p["dash"]
+
+
+def build(root, *, require_unified=False):
+    state=load(root);validate_state(state,strict=True)
+    p=paths(root)
     from build_canvas import build_canvas
     build_canvas(root, require_unified=require_unified)
     cards=[i for i in state["items"] if i["lifecycle_status"] in ("parked","quarantined","retired","under-revival-review")]
