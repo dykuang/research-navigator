@@ -214,7 +214,7 @@ def _generate_locked(root, status, *, explicit):
     if not explicit and data["update_policy"] != "on-change":
         return status
     if status["freshness"] == "fresh":
-        return status
+        return {**status, "rebuilt": False}
     if not explicit and status["freshness"] == "regeneration-failed":
         return status
     data["decision"] = "accepted"
@@ -224,7 +224,7 @@ def _generate_locked(root, status, *, explicit):
     expected = status["watermark"]
     try:
         from build_dashboard import build
-        build(root)
+        build(root, require_unified=True)
         artifact = snapshot(root, status["project_id"])
         _, current = inputs(root)
         if not artifact or artifact["watermark"] != expected or current != expected:
