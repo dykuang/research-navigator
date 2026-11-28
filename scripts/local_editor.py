@@ -386,8 +386,10 @@ def main():
         if answer != phrase:
             raise ResearchError("Explicit confirmation does not match; nothing applied")
         if args.operation == "approve":
-            print(json.dumps(approve_proposal(args.root,args.proposal_id,confirmed=True),
-                             ensure_ascii=False,indent=2))
+            result = approve_proposal(args.root,args.proposal_id,confirmed=True)
+            from canvas_lifecycle import report_after_mutation
+            report_after_mutation(args.root)
+            print(json.dumps(result,ensure_ascii=False,indent=2))
         else:
             from rn_proposals import reject_proposal
             print(json.dumps(reject_proposal(args.root,args.proposal_id,confirmed=True),
