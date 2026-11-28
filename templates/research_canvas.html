@@ -418,7 +418,7 @@ if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){
   if(location.pathname==="/canvas"){
     const back=document.querySelector('header a[href="../dashboard/index.html"]');if(back)back.href="/dashboard/index.html";
     document.getElementById("briefLink").href="/dashboard/index.html#brief";
-    const unified=document.querySelector('header a[href="unified.html"]');if(unified)unified.href="/unified";
+    const unified=document.getElementById("unifiedNav");if(unified)unified.href="/unified";
   }
   try{
     if(fragmentToken)sessionStorage.setItem("rn_canvas_local_capability",fragmentToken);
