@@ -25,3 +25,9 @@
 - 重新加载 Skill 后，执行 `python scripts/canvas_lifecycle.py PROJECT_ROOT status`；读取项目级偏好、上次建议指纹、当前修订及已核验快照。不要从聊天摘要推断授权。
 - 尚未生成时继续对话；仅在 should_offer 为 true 时建议。已提出但未获回复，不重复询问；暂缓后等结构实质变化；never 保留手动生成入口。
 - 已有画布也要区分 fresh/stale/legacy-classic-only/legacy-untracked/regeneration-failed；生成成功不等于浏览器已刷新。仅根据用户已批准的策略同步重建。
+
+## v0.7 科研演化恢复
+
+- 只读检查 `research_workspace.py PROJECT_ROOT status`，恢复当前焦点、检查点、谱系和草稿数量；按需要读取 `research_scratchpad.py PROJECT_ROOT list` 及指定检查点。
+- 不从摘要推断历史批准。科研回退、修订、Fork、Cherry-pick 和 Recombine 先预览并取得具体确认；过期摘要必须重新预览。
+- 原科研状态、实验记录和归档仍为权威；焦点只影响展示，浏览器离线快照需重载。

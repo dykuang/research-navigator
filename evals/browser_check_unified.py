@@ -198,6 +198,65 @@ def check_offline_lifecycle():
     assert not Path(folder).exists()
     print("PASS: offline lifecycle provenance, explicit reload, escaped title and cleanup")
 
+
+def check_evolution_workspace():
+    """Real Chromium: focus/compare/lineage are presentation-only."""
+    from research_workspace import set_focus
+    from research_checkpoint import create
+    from research_scratchpad import add
+    from research_evolution import preview, apply
+    from canvas_lifecycle import generate, canvas_path
+    from rn_domain import create_branch
+    from rn_core import add_relation
+    with tempfile.TemporaryDirectory(prefix="rn-v07-browser-") as folder:
+        root = Path(folder)
+        init_project(root, "SYNTHETIC evolution UI")
+        a = create_branch(root, "Route A", "Compare toy A", ["Stop"])
+        b = create_branch(root, "Route B", "Compare toy B", ["Stop"])
+        baseline = add_item(root, kind="Baseline", module="literature", title="Shared control")
+        for parent in (a,b):
+            add_relation(root, baseline["id"], parent["id"], "member-of")
+        cp = create(root, "Historical anchor", confirmed=True)
+        add(root, "PRIVATE_DRAFT_NOT_FOR_CANVAS")
+        spec = {"mode": "recombine", "parents": [a["id"],b["id"]], "title": "Route D",
+                "description": "SYNTHETIC", "reason": "Compare alternatives", "goal": "Toy D",
+                "stop_conditions": ["Stop"], "shared_ids": [baseline["id"]]}
+        plan = preview(root, spec)
+        d = apply(root, spec, approval_digest=plan["approval_digest"], confirmed=True)["candidate"]
+        set_focus(root, d["id"], expected_revision=0, confirmed=True)
+        before = load(root)
+        assert generate(root, confirmed=True)["freshness"] == "fresh"
+        assert "PRIVATE_DRAFT_NOT_FOR_CANVAS" not in canvas_path(root).read_text(encoding="utf-8")
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.goto(canvas_path(root).as_uri())
+                expect(page.locator("#evolutionRoute")).to_have_value("item:"+d["id"])
+                page.locator("#view").select_option("focus")
+                expect(page.locator('[data-node="item:'+baseline["id"]+'"]')).to_have_count(1)
+                expect(page.locator('[data-node="item:'+a["id"]+'"]')).to_have_count(0)
+                page.locator("#compareRoute").select_option("item:"+a["id"])
+                expect(page.locator("#evolutionSummary")).to_contain_text("共享成员 1")
+                expect(page.locator('[data-node="item:'+a["id"]+'"]')).to_have_count(1)
+                page.locator("#compareRoute").select_option("")
+                page.locator("#view").select_option("lineage")
+                for parent in (a,b,d):
+                    expect(page.locator('[data-node="item:'+parent["id"]+'"]')).to_have_count(1)
+                expect(page.locator('[data-node="item:'+baseline["id"]+'"]')).to_have_count(0)
+                page.locator("#evolutionHistory summary").click()
+                expect(page.locator("#checkpointHistory")).to_contain_text("Historical anchor")
+                expect(page.locator("#lineageHistory")).to_contain_text("recombine")
+                assert not errors, errors
+                assert load(root) == before
+            finally:
+                browser.close()
+    assert not Path(folder).exists()
+    print("PASS: evolution workspace focus, compare, lineage, checkpoint history, privacy and cleanup")
+
 if __name__=="__main__":
     main()
     check_offline_lifecycle()
+    check_evolution_workspace()

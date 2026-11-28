@@ -238,7 +238,9 @@ def unified_graph(root, *, include_context=True):
                           "context_only": True, "scientifically_verified": False}})
     if len({e["id"] for e in edges}) != len(edges):
         raise ResearchError("Duplicate unified graph edges")
+    from research_workspace import summary as evolution_summary
     base.update({
+        "evolution": evolution_summary(root, state),
         "schema_version": SCHEMA,
         "nodes": sorted(nodes.values(), key=lambda n: n["id"]),
         "edges": sorted(edges, key=lambda e: e["id"]),

@@ -85,3 +85,7 @@ Both skills can be installed via the main source checkout's scripts/install_harn
 ## v0.6.1 Conversation-first 使用帮助（开发版）
 
 不必预先打开 HTML。用户可以先描述研究问题，Agent 在已有结构化科研关系、竞争假设或确认的访谈回答时建议首图。先用只读 status/preview 检查，不因解释功能而初始化项目或写入偏好。用户选择生成、暂缓、关闭主动建议或仅预览；后续同步更新另行授权。新独立会话重新加载主 Skill 和同一项目，不承诺自动激活或后台更新；离线网页重建后需手动重新加载。详见主 Skill references/canvas-lifecycle-v061.md。
+
+## v0.7 科研思路演化（开发版）
+
+用户说“先记一下”“回到以前的思路”“另开一路”“借用失败方案的局部”时，介绍 Scratchpad、Checkpoint、语义差异、Fork 和两阶段回收；不要直接还原旧状态或执行。需要操作时切换主 Skill，先预览具体科研变更并等待用户确认。焦点选择与科研审批是不同的操作，详见 references/research-evolution-v07.md。
