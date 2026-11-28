@@ -225,6 +225,10 @@ def _preview(root,state,targets,sections):
             gaps.append({"id":ident,"reason":"No directly linked DecisionTrace for selected target"})
     if not selected:
         gaps.append({"id":"brief","reason":"No current brief sections selected"})
+    for row in brief.get("pending_answers",[]):
+        gaps.append({"id":row["ref"]["question_id"],"reason":row["reason"]})
+    for row in brief["pending_review"]:
+        gaps.append({"id":"brief:"+row["key"],"reason":row["reason"]})
     for row in milestones:
         if not row["accepted"]:
             gaps.append({"id":row["id"],"reason":"Milestone not accepted by researcher"})
