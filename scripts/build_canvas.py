@@ -52,13 +52,10 @@ def build_canvas(root, *, require_unified=False):
     except (ResearchError, ValueError):
         if require_unified:
             raise
-        html=html.replace('<a href="../dashboard/index.html">返回经典工作台</a>',
-                          '<span>统一节点画布的数据校验失败；经典画布仍可使用</span> · '
-                          '<a href="../dashboard/index.html">返回经典工作台</a>')
+        html=html.replace('<a href="unified.html" id="unifiedNav">统一节点画布</a>',
+                          '<span>统一节点画布的数据校验失败；经典画布仍可使用</span>')
     else:
-        html=html.replace('<a href="../dashboard/index.html">返回经典工作台</a>',
-                          '<a href="unified.html">统一节点画布</a> · '
-                          '<a href="../dashboard/index.html">返回经典工作台</a>')
+        pass
     atomic_text(dest,html)
     return dest
 
