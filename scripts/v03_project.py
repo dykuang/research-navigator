@@ -101,6 +101,9 @@ def main():
                 actor=a.actor,expected_revision=a.expected_revision)
         elif a.command=="trace-replay":
             result=replay_decision(a.root,a.trace)
+        if a.command in ("run-plan", "run-record", "run-invalidate", "trace-create"):
+            from canvas_lifecycle import report_after_mutation
+            report_after_mutation(a.root)
         json_print(result)
     except (ResearchError, OSError, ValueError, KeyError) as e:
         print("Research Navigator v0.3 error: "+str(e),file=sys.stderr)
