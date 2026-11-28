@@ -164,5 +164,40 @@ def main():
     assert not Path(folder).exists(),"synthetic project not cleaned"
     print("PASS: unified Chromium sockets, full protected proposal cycle, read-only offline, mobile, SessionRef and cleanup")
 
+
+def check_offline_lifecycle():
+    """Real Chromium: a loaded offline page stays old until explicit reload."""
+    from canvas_lifecycle import generate, inspect, canvas_path
+    with tempfile.TemporaryDirectory(prefix="rn-v061-offline-browser-") as folder:
+        root = Path(folder)
+        init_project(root, "SYNTHETIC offline lifecycle")
+        hostile = add_item(root, kind="Idea", module="topic",
+                           title="</script><script>window.rnInjected=true</script>")
+        first = generate(root, confirmed=True)
+        assert first["freshness"] == "fresh", first
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.goto(canvas_path(root).as_uri())
+                expect(page.locator("#rn-snapshot-provenance")).to_contain_text("unknown offline")
+                expect(page.locator('[data-node="item:'+hostile["id"]+'"]')).to_have_count(1)
+                assert page.evaluate("window.rnInjected === undefined")
+                new = add_item(root, kind="Idea", module="topic", title="New synthetic idea")
+                assert inspect(root)["freshness"] == "stale"
+                assert generate(root, confirmed=True)["freshness"] == "fresh"
+                selector = '[data-node="item:'+new["id"]+'"]'
+                assert page.locator(selector).count() == 0
+                page.reload()
+                expect(page.locator(selector)).to_have_count(1)
+                assert not errors, errors
+            finally:
+                browser.close()
+    assert not Path(folder).exists()
+    print("PASS: offline lifecycle provenance, explicit reload, escaped title and cleanup")
+
 if __name__=="__main__":
     main()
+    check_offline_lifecycle()
