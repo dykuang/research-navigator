@@ -226,7 +226,8 @@ class EvolutionFoundationTests(unittest.TestCase):
         item = add_item(self.root, kind="Method", title="Toy old module", module="topic")
         change_status(self.root, item["id"], "lifecycle_status", "parked", "Toy failure",
                       actor="user", failure_scope="Original toy split", revival_triggers="New test")
-        spec = self.request("cherry-pick", [item["id"]], new_conditions="New independent test")
+        route = create_branch(self.root, "Target B", "New test", ["Stop"])
+        spec = self.request("cherry-pick", [item["id"]], new_conditions="New independent test", target_route=route["id"])
         with self.assertRaises(ResearchError):
             evolution_preview(self.root, spec)
         old = next(i for i in load(self.root)["items"] if i["id"] == item["id"])
@@ -240,11 +241,44 @@ class EvolutionFoundationTests(unittest.TestCase):
         current = next(i for i in state["items"] if i["id"] == item["id"])
         self.assertEqual(current["lifecycle_status"], "parked")
         self.assertEqual(current["archive"], old["archive"])
+        self.assertIn({"from": result["candidate"]["id"], "to": route["id"], "type": "member-of"}, state["relations"])
         self.assertTrue(any(r["type"] == "revives" and r["from"] == result["candidate"]["id"]
                             and r["to"] == item["id"] for r in state["relations"]))
         with self.assertRaises(ResearchError):
             evolution_preview(self.root, spec)
 
+
+
+    def test_focus_and_checkpoint_projection_no_science_write(self):
+        from research_workspace import set_focus, summary, focus_path
+        from unified_graph import unified_graph
+        from canvas_lifecycle import generate, inspect as canvas_status
+        route = create_branch(self.root, "Focus route", "Toy goal", ["Stop"])
+        before = load(self.root)
+        self.assertFalse(focus_path(self.root).exists())
+        self.assertIsNone(summary(self.root)["active_focus_id"])
+        self.assertFalse(focus_path(self.root).exists())
+        with self.assertRaises(ResearchError):
+            set_focus(self.root, route["id"], expected_revision=0)
+        set_focus(self.root, route["id"], expected_revision=0, confirmed=True)
+        self.assertEqual(self.cli("research_workspace.py", "status")["active_focus_id"], route["id"])
+        with self.assertRaises(ResearchError):
+            set_focus(self.root, None, expected_revision=0, confirmed=True)
+        create(self.root, "Toy historical anchor", confirmed=True)
+        add(self.root, "SECRET UNPROMOTED TEXT")
+        graph = unified_graph(self.root)
+        self.assertEqual(graph["evolution"]["active_focus_id"], route["id"])
+        self.assertEqual(graph["evolution"]["draft_count"], 1)
+        self.assertEqual(len(graph["evolution"]["checkpoints"]), 1)
+        self.assertNotIn("SECRET UNPROMOTED TEXT", json.dumps(graph))
+        self.assertEqual(load(self.root), before)
+        self.assertEqual(generate(self.root, confirmed=True)["freshness"], "fresh")
+        set_focus(self.root, None, expected_revision=1, confirmed=True)
+        self.assertEqual(canvas_status(self.root)["freshness"], "stale")
+        self.assertEqual(load(self.root), before)
+        focus_path(self.root).write_text('{"invalid":true}', encoding="utf-8")
+        self.assertTrue(unified_graph(self.root)["evolution"]["warnings"])
+        self.assertEqual(load(self.root), before)
 
 
 if __name__ == "__main__":
