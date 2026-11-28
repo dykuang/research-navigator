@@ -71,8 +71,11 @@ Core question replacement is explicit: use revise with
 title matches the project question. The engine conservatively flags current
 planning/claim records for review even when a dependency was not recorded.
 Raw results, existing experiment runs and shared resources are not rewritten.
-Existing legacy `set-project` remains available; use the evolution workflow
-for scoped scientific revision. The CLI supports optional target_route for cherry-pick; the selected route must be active/current/non-rejected and is included in the approval preview. The original archive stays intact.
+Existing legacy `set-project` remains available and now shares the conservative
+scope review rules when the core question changes. It records before/after
+values and preserves prior observations, shared resources and stronger block
+states, but does not create a versioned candidate or require a preview digest;
+use the evolution workflow for full scoped scientific revision. The CLI supports optional target_route for cherry-pick; the selected route must be active/current/non-rejected and is included in the approval preview. The original archive stays intact.
 
 ## Workspace and user journey (#99–101)
 
