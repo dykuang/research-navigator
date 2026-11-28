@@ -120,6 +120,10 @@ def main():
         elif c=="abandon":data=abandon(args.root,args.reason,**common)
         elif c=="reopen":data=reopen(args.root,args.reason,**common)
         else:data=handoff(args.root)
+        if c in ("start", "add-questions", "answer", "pause", "resume",
+                 "request-exit", "reject-exit", "confirm-exit", "abandon", "reopen"):
+            from canvas_lifecycle import report_after_mutation
+            report_after_mutation(args.root)
         print(json.dumps(data,ensure_ascii=False,indent=2,allow_nan=False))
         return 0
     except (ResearchError,ValueError,OSError,KeyError,TypeError) as exc:

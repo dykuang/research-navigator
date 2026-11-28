@@ -71,7 +71,7 @@ Grilling 每道题必须允许用户拒绝已有备选项并给出**其他／自
 4. 根据用户当前需要，选择模块参考文档 `references/modules/*.md`，同时使用 `references/interaction-protocol.md` 与 `references/evidence-policy.md`。**按需加载**；不要把五模块全塞进一次长访谈。
 5. 维护决策树 **frontier**：根据已解决前提挑选每轮 2–5 个相互独立、高价值的问题；每个问题说清原因、选项及取舍、Agent 推荐与依据、不确定时最便宜的验证方式。用户负责最终决策；Agent 负责可独立调查的事实。
 6. 用户确认具体定义后立即更新 `CONTEXT.md`（**只存规范术语定义**），并记录相应实体/决策/来源；对昂贵、难逆转、具有真实权衡的决定才创建 ADR。
-7. 每次重要决策或观察都经脚本持久化；运行验证、更新 HTML。报告「新确定｜仍不确定｜等待用户确认｜Agent 能自行做｜建议下一步」，最多五项。只读问答无需写盘，不得谎称已经保存。
+7. 每次重要决策或观察都经脚本持久化；运行验证、按 v0.6.1 画布生命周期检查更新（不强制生成 HTML）。报告「新确定｜仍不确定｜等待用户确认｜Agent 能自行做｜建议下一步」，最多五项。只读问答无需写盘，不得谎称已经保存。
 
 ## 强制的状态模型与隔离边界
 
@@ -128,7 +128,7 @@ python scripts/validate_state.py /PROJECT/ROOT
 python scripts/build_dashboard.py /PROJECT/ROOT
 ```
 
-以上 `scripts/` 路径在本 Skill 根目录执行，或者改为绝对路径。`update_project.py` 的**成功变更默认自动重建看板**。浏览器打开项目下 `research/dashboard/index.html`；它是内嵌当前数据的**离线只读 HTML 快照**，不是具有写入/审批后端的实时应用。当前默认图为本地 SVG；仅检测或明确验证 Archify 支持的 schema 后才能改用它，不得猜测 API。
+以上 `scripts/` 路径在本 Skill 根目录执行，或者改为绝对路径。`update_project.py` 的成功变更按已授权的画布生命周期检查是否重建；新项目默认不生成 HTML。浏览器打开项目下 `research/dashboard/index.html`；它是内嵌当前数据的**离线只读 HTML 快照**，不是具有写入/审批后端的实时应用。当前默认图为本地 SVG；仅检测或明确验证 Archify 支持的 schema 后才能改用它，不得猜测 API。
 
 ## 合作与安全
 
@@ -140,7 +140,7 @@ python scripts/build_dashboard.py /PROJECT/ROOT
 
 ## 质量门槛与继续会话
 
-更新后运行 `validate_state.py`，如失败先修复而不是继续推荐；在关键变化后重建看板。若现有文献与定义矛盾，应优先指出冲突并问用户如何解决。会话结束可按 `templates/session-handoff.md` 的格式留下下次执行概要，索引已落盘的实体与决策，不复制整套状态。完整能力与未实现功能见 `README.md`。
+更新后运行 `validate_state.py`，如失败先修复而不是继续推荐；在关键变化后执行生命周期 checkpoint；仅按用户已批准策略重建。若现有文献与定义矛盾，应优先指出冲突并问用户如何解决。会话结束可按 `templates/session-handoff.md` 的格式留下下次执行概要，索引已落盘的实体与决策，不复制整套状态。完整能力与未实现功能见 `README.md`。
 
 ## v0.4 · 科研决策智能辅助（只读建议，未获实验执行许可）
 
@@ -172,3 +172,13 @@ In DeepSeek Harness (DSH), explicitly load the research-navigator skill, then fo
 统一图通过 scripts/unified_graph.py **只读投影**既有科研与访谈状态。访谈回答是用户同意的对话信息，不是科学证明；Milestone 的证据引用和人类验收也不得自动升级为学术事实。上下文连线仅提供来源/讨论关系，存储于独立 research/canvas/context-links.json，并记录 proposal ID、原因与上下文修订。所有科学语义变动仍经过原受限 Proposal/CLI 的预览和本地交互终端确认。离线节点端口和 Grilling 选项仅生成草案，无法写入或批准。不要代替用户确认访谈答案或执行实验。
 
 支持的本机交互页面是 local_editor.py serve PROJECT_ROOT 输出的**私有**本地服务地址下 /unified；/api/unified-graph 受同一 token/Origin 保护。始终保留真实 Codex 选择器缺失时的普通聊天 fallback（备选项 + 其他/自定义 + 补充说明）。跨 Session 的 Skill 激活仍需显式重新调用或经用户主动启用 AGENTS.md 提示。参考 references/unified-canvas-v06.md；v0.5 DeepSeek 功能在该开发分支整合，不代表正式发布或客户端已验收。
+
+
+## v0.6.1 development · Conversation-first Canvas lifecycle
+
+After explicit Skill activation, start or resume the user's research in chat. No HTML is required. Read `references/canvas-lifecycle-v061.md`. After a confirmed, persisted scientific or interview change (including normal mode), run `python scripts/canvas_lifecycle.py PROJECT_ROOT status`. With no filesystem access, explain the possible next action and provide commands; do not claim execution or persistence.
+
+- If `preview.should_offer` is true, explain `why_now` and the node/edge summary in plain language. Offer generate now, later, never proactively ask, or preview only. Record an actual presented offer with `offer --structure FINGERPRINT` (from preview). Do not run offer on every chat turn or repeat an unanswered pending offer. Preview is read-only. Do not interrupt a pending scientific confirmation with an unrelated canvas choice.
+- After the user's actual choice, use `decide defer --structure FINGERPRINT --confirm`, `decide never --confirm`, or `generate --confirm`. Do not infer consent from an offered option, an async acknowledgement, or an actor flag. Explicit manual generation remains available regardless of preference. A separate explicit choice enables `decide on-change --confirm`; default is manual. `decide manual --confirm` disables automatic updates.
+- On committed changes, use `checkpoint` to apply the approved synchronous update policy (the update_project CLI already does this unless --no-dashboard; interview, v02_project, v03_project, canvas_views and terminal approve also checkpoint when lifecycle metadata exists). Check the returned freshness (legacy mutation CLIs report derived-output results separately on stderr). On manual policy, report stale if relevant; offer refresh on request. Explicit `refresh --confirm` retries failure. A fresh no-op does not mean a new build occurred. Report actual output path, revision and counts, and tell the user to reload the browser. Do not claim browser refresh or background updates.
+- On independent sessions reload this Skill and the same root; read lifecycle status and interview status/next/handoff. Preserve Other/supplement, confirmed exits and all terminal-only scientific approvals. Do not restart completed Grilling. Lifecycle metadata never changes research truth.

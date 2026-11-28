@@ -48,7 +48,13 @@ def cmd():
         elif args.action=="summary":result=project_summary(root)
         elif args.action=="dashboard":result={"dashboard":str(build_dashboard(root))}
         if args.action not in ("summary","dashboard") and not args.no_dashboard:
-            result={"result":result,"dashboard":str(build_dashboard(root))}
+            # Science is committed before the optional derived-output checkpoint.
+            try:
+                from canvas_lifecycle import checkpoint
+                result={"result":result,"canvas":checkpoint(root)}
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                result={"result":result,"canvas":{"freshness":"regeneration-failed",
+                        "error":str(exc),"research_committed":True}}
         print(json.dumps(result,ensure_ascii=False,indent=2))
     except (ResearchError,ValueError,FileNotFoundError,KeyError) as e:
         print("Research Navigator error: "+str(e),file=sys.stderr)

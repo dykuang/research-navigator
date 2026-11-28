@@ -109,6 +109,9 @@ def main():
                                          actor=a.actor, remove=True)
         else:
             result = load(a.root)["session_refs"]
+        if a.cmd not in ("evidence-show", "session-list"):
+            from canvas_lifecycle import report_after_mutation
+            report_after_mutation(a.root)
         print(json.dumps(result, indent=2, ensure_ascii=False))
     except (ResearchError, OSError, ValueError, KeyError) as e:
         print(f"Research Navigator error: {e}", file=sys.stderr)
