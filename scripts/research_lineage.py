@@ -115,8 +115,9 @@ def _preview(root,state,targets,sections):
             add(scientific,b,a,edge)
         elif t in ("derived-from","revives","supersedes"):
             add(idea,a,b,edge)
-        elif t=="member-of":
-            # Identify the route of a selected member. Do not expand siblings.
+        elif t=="member-of" and items[a]["type"] not in ("Baseline","DatasetOrMaterial","PriorWork"):
+            # Shared resources may belong to many unrelated routes; do not
+            # use their membership to infer selected route ancestry.
             add(idea,a,b,edge)
     for row in state["items"]:
         for ident in row.get("evidence_refs",[]):
