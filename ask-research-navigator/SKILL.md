@@ -80,4 +80,8 @@ Both skills can be installed via the main source checkout's scripts/install_harn
 
 ## v0.6 统一无限画布使用帮助
 
-若用户问如何从 Grilling 访谈到证据图、研究路线及科研 Milestone 统一导航：解释新版 research/canvas/unified.html 与旧版 index.html 的区别；先在项目上运行 scripts/build_dashboard.py PROJECT_ROOT。统一画布支持节点查看、布局与连线草案；真正语义修改必须经本机 protected preview/queue/terminal approve，离线不可直接写回。用户回答确认不等于科学证据。Codex/DeepSeek 的 SessionRef 是来源元数据，不是历史聊天内容自动导入。参考主 Skill references/unified-canvas-v06.md。
+若用户问如何从 Grilling 访谈到证据图、研究路线及科研 Milestone 统一导航：解释新版 research/canvas/unified.html 与旧版 index.html 的区别；如用户明确要求生成，才运行 scripts/canvas_lifecycle.py PROJECT_ROOT generate --confirm；否则先从自然对话开始。统一画布支持节点查看、布局与连线草案；真正语义修改必须经本机 protected preview/queue/terminal approve，离线不可直接写回。用户回答确认不等于科学证据。Codex/DeepSeek 的 SessionRef 是来源元数据，不是历史聊天内容自动导入。参考主 Skill references/unified-canvas-v06.md。
+
+## v0.6.1 Conversation-first 使用帮助（开发版）
+
+不必预先打开 HTML。用户可以先描述研究问题，Agent 在已有结构化科研关系、竞争假设或确认的访谈回答时建议首图。先用只读 status/preview 检查，不因解释功能而初始化项目或写入偏好。用户选择生成、暂缓、关闭主动建议或仅预览；后续同步更新另行授权。新独立会话重新加载主 Skill 和同一项目，不承诺自动激活或后台更新；离线网页重建后需手动重新加载。详见主 Skill references/canvas-lifecycle-v061.md。
