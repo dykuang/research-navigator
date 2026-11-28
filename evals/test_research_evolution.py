@@ -281,5 +281,40 @@ class EvolutionFoundationTests(unittest.TestCase):
         self.assertEqual(load(self.root), before)
 
 
+    def test_legacy_scope_change_preserves_history_and_marks_review(self):
+        question = add_item(self.root, kind="ResearchQuestion",
+                            title="Does method improve transfer?", module="topic")
+        claim = add_item(self.root, kind="Claim", title="Prior claim", module="synthesis")
+        branch = create_branch(self.root, "Prior route", "Toy goal", ["Stop"])
+        milestone = create_milestone(self.root, "Prior gate", ["Evidence"])
+        baseline = add_item(self.root, kind="Baseline", title="Shared control", module="literature")
+        change_status(self.root, claim["id"], "impact_status", "blocked",
+                      "Earlier independent block", actor="user")
+        old = load(self.root)
+        with self.assertRaises(ResearchError):
+            set_project(self.root, research_question="Unapproved scope", actor="agent")
+        self.assertEqual(load(self.root), old)
+        set_project(self.root, focus_module="pivot", actor="agent")
+        self.assertEqual(load(self.root)["items"], old["items"])
+        result = set_project(self.root, research_question="New approved scope",
+                             reason="Reconsider old objective", actor="user")
+        state = load(self.root)
+        self.assertEqual(result["research_question"], "New approved scope")
+        by = {i["id"]: i for i in state["items"]}
+        for ident in (question["id"], branch["id"], milestone["id"]):
+            self.assertEqual(by[ident]["impact_status"], "needs-review")
+        self.assertEqual(by[claim["id"]]["impact_status"], "blocked")
+        self.assertEqual(by[baseline["id"]], baseline)
+        self.assertEqual(by[question["id"]]["title"], question["title"])
+        self.assertTrue(any(e["action"] == "project-updated" and
+                            e.get("after", {}).get("research_question") == "New approved scope"
+                            and e["before"]["research_question"] == old["project"]["research_question"]
+                            for e in state["events"]))
+        current = load(self.root)
+        set_project(self.root, research_question="New approved scope", actor="user")
+        self.assertEqual(load(self.root), current)
+
+
+
 if __name__ == "__main__":
     unittest.main()
