@@ -119,28 +119,56 @@ class SnapshotParser(HTMLParser):
             self.current = None
 
 
-def snapshot(root, project_id):
-    """Return verified embedded inputs and byte hash, or None for unusable HTML."""
-    import hashlib
+def _snapshot_payload(path, project_id, schema):
+    """Verify an intact recognized offline export, not just file existence."""
     try:
-        raw = canvas_path(root).read_bytes()
+        raw = path.read_bytes()
+        text = raw.decode("utf-8")
+        if not text.rstrip().endswith("</html>") or '<div id="app">' not in text:
+            return None
         parser = SnapshotParser()
-        parser.feed(raw.decode("utf-8"))
+        parser.feed(text)
         parser.close()
         graph = json.loads(parser.values["rn-graph"])
         views = json.loads(parser.values["rn-views"])
-        if graph["project_id"] != project_id or views["project_id"] != project_id:
+        if (graph["project_id"] != project_id or views["project_id"] != project_id
+                or graph["schema_version"] != schema
+                or views["schema_version"] != "canvas-views-v1"
+                or not isinstance(graph["nodes"], list)
+                or not isinstance(graph["edges"], list)
+                or not isinstance(views["views"], dict)):
             return None
-        return {"watermark": watermark(graph, views),
-                "artifact_sha256": hashlib.sha256(raw).hexdigest()}
+        return raw, graph, views
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
+
+
+def snapshot(root, project_id):
+    """Return verified embedded inputs and byte hash, or None for unusable HTML."""
+    import hashlib
+    payload = _snapshot_payload(canvas_path(root), project_id, "unified-research-graph-v1")
+    if payload is None:
+        return None
+    raw, graph, views = payload
+    try:
+        mark = watermark(graph, views)
+        if not valid_watermark(mark):
+            return None
+        return {"watermark": mark, "artifact_sha256": hashlib.sha256(raw).hexdigest()}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def classic_snapshot_exists(root, project_id):
+    return _snapshot_payload(canvas_path(root).with_name("index.html"),
+                             project_id, "graph-v1") is not None
 
 
 def inspect(root):
     graph, mark = inputs(root)
     data = registry(root, graph["project_id"])
     artifact = snapshot(root, graph["project_id"])
+    legacy_classic = classic_snapshot_exists(root, graph["project_id"])
     built = data["last_built"]
     failure = data["last_failure"]
     if (built and artifact and artifact["watermark"] == mark
@@ -153,18 +181,21 @@ def inspect(root):
         freshness = "stale" if built else "legacy-untracked"
     elif built or canvas_path(root).exists():
         freshness = "stale"
+    elif legacy_classic:
+        freshness = "legacy-classic-only"
     else:
         freshness = "not-generated"
     preview = opportunity(graph)
     preview["should_offer"] = bool(
         preview["eligible"] and data["suggestion_preference"] == "ask"
-        and data["decision"] != "accepted"
+        and data["decision"] not in ("accepted", "proposed")
         and not artifact and not built
-        and not canvas_path(root).with_name("index.html").is_file()
+        and not legacy_classic
         and data["last_offered"] != preview["structure"])
     return {"project_id": graph["project_id"], "watermark": mark,
             "lifecycle": data, "freshness": freshness, "preview": preview,
             "canvas_path": str(canvas_path(root)), "usable_snapshot": artifact is not None,
+            "usable_classic_snapshot": legacy_classic,
             "browser_refreshed": False, "browser_refresh_known": False,
             "message": "Offline HTML is a snapshot; reload after verified regeneration."}
 
@@ -196,6 +227,8 @@ def decide(root, choice, *, confirmed=False, structure=None):
             if data["decision"] != "accepted":
                 data["decision"] = "declined"
         elif choice == "ask":
+            if data["suggestion_preference"] == "never":
+                data["last_offered"] = None
             data["suggestion_preference"] = "ask"
             if data["decision"] == "declined":
                 data["decision"] = "not-proposed"
@@ -254,6 +287,33 @@ def checkpoint(root):
     with workspace_lock(root):
         status = inspect(root)
         return _generate_locked(root, status, explicit=False)
+
+
+def report_after_mutation(root):
+    """Synchronous derived-output hook for successful CLI mutations only.
+
+    Preserve legacy JSON stdout and exit codes. No authorization is inferred
+    from a missing registry. Report a separate stderr record on stale/failure
+    or an actual rebuild; never roll back or disguise the committed operation.
+    """
+    import sys
+    try:
+        if not registry_path(root).exists():
+            return
+        status = checkpoint(root)
+        if (not status.get("rebuilt", False) and status["freshness"] not in
+                ("stale", "regeneration-failed", "legacy-untracked", "legacy-classic-only")):
+            return
+        report = {"freshness": status["freshness"], "rebuilt": status.get("rebuilt", False),
+                  "canvas_path": status["canvas_path"], "watermark": status["watermark"],
+                  "mutation_committed": True, "browser_refresh_known": False,
+                  "message": status["message"]}
+        if status["freshness"] == "regeneration-failed":
+            report["failure"] = status["lifecycle"]["last_failure"]
+    except Exception as exc:
+        report = {"freshness": "regeneration-failed", "mutation_committed": True,
+                  "error": str(exc)[:1000], "browser_refresh_known": False}
+    print("Canvas lifecycle: " + json.dumps(report, ensure_ascii=True), file=sys.stderr)
 
 
 def main():
