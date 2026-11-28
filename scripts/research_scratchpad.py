@@ -206,9 +206,9 @@ def main():
         else:
             result = promote(args.root, args.id, expected_revision=args.expected_revision,
                              kind=args.type, title=args.title, module=args.module, confirmed=args.confirm)
-            if result["created"]:
-                from canvas_lifecycle import report_after_mutation
-                report_after_mutation(args.root)
+        if args.command != "list":
+            from canvas_lifecycle import report_after_mutation
+            report_after_mutation(args.root)
         print(json.dumps(result, ensure_ascii=False, indent=2))
     except (ResearchError, OSError, ValueError, KeyError, TypeError) as exc:
         p.error(str(exc))
