@@ -179,5 +179,93 @@ class ConversationCanvasTests(unittest.TestCase):
         self.assertIn("current freshness is unknown offline", page)
 
 
+    def test_pending_offer_not_repeated_after_structure_changes(self):
+        self.candidates()
+        offered = self.offer()["lifecycle"]["last_offered"]
+        create_branch(self.root, "New route", "Synthetic", ["Stop"])
+        self.assertFalse(inspect(self.root)["preview"]["should_offer"])
+        decide(self.root, "defer", confirmed=True, structure=offered)
+        self.assertTrue(inspect(self.root)["preview"]["should_offer"])
+        self.offer()
+        decide(self.root, "never", confirmed=True)
+        self.assertFalse(inspect(self.root)["preview"]["should_offer"])
+        decide(self.root, "ask", confirmed=True)
+        self.assertTrue(inspect(self.root)["preview"]["should_offer"])
+
+    def test_legacy_classic_identity_and_truncated_snapshot(self):
+        from build_canvas import build_canvas
+        self.candidates()
+        classic = build_canvas(self.root)
+        canvas_path(self.root).unlink()
+        status = inspect(self.root)
+        self.assertEqual(status["freshness"], "legacy-classic-only")
+        self.assertTrue(status["usable_classic_snapshot"])
+        self.assertFalse(status["preview"]["should_offer"])
+        classic.write_text("not a Research Canvas", encoding="utf-8")
+        self.assertTrue(inspect(self.root)["preview"]["should_offer"])
+        self.assertEqual(generate(self.root, confirmed=True)["freshness"], "fresh")
+        page = canvas_path(self.root).read_text(encoding="utf-8")
+        canvas_path(self.root).write_text(page.rsplit("</html>", 1)[0], encoding="utf-8")
+        state = inspect(self.root)
+        self.assertFalse(state["usable_snapshot"])
+        self.assertEqual(state["freshness"], "stale")
+
+    def test_authorized_cli_checkpoints_and_legacy_stdout(self):
+        exp = add_item(self.root, kind="Experiment", title="Synthetic protocol",
+                       module="experiment")
+        self.assertEqual(generate(self.root, confirmed=True)["freshness"], "fresh")
+        def mutate(script, *args):
+            p = self.cli(*args, script=script, check=False)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            json.loads(p.stdout)
+            return p.stderr
+        before = canvas_path(self.root).read_bytes()
+        stderr = mutate("v02_project.py", "branch-create", self.root,
+                        "--title", "Manual route", "--goal", "Toy",
+                        "--stop-condition", "Stop")
+        self.assertIn('"freshness": "stale"', stderr)
+        self.assertEqual(canvas_path(self.root).read_bytes(), before)
+        decide(self.root, "on-change", confirmed=True)
+        operations = [
+            ("interview.py", self.root, "start", "--topic", "Synthetic"),
+            ("v02_project.py", "milestone-create", self.root, "--title",
+             "Synthetic review", "--criterion", "Evidence required"),
+            ("v03_project.py", "run-plan", self.root, "--experiment", exp["id"],
+             "--title", "Synthetic planned run", "--attempt", "1"),
+        ]
+        for script, *args in operations:
+            self.assertIn('"rebuilt": true', mutate(script, *args))
+            self.assertEqual(inspect(self.root)["freshness"], "fresh")
+        state = load(self.root)
+        layout = self.root / "layout.json"
+        layout.write_text(json.dumps({"schema_version": "canvas-layout-v1",
+            "project_id": state["project"]["project_id"],
+            "graph_revision": state["project"]["revision"], "view_name": "default",
+            "author": "synthetic", "positions": {}, "viewport": {"x": 0, "y": 0, "z": 1},
+            "collapsed": [], "pinned_groups": []}), encoding="utf-8")
+        self.assertIn('"rebuilt": true', mutate("canvas_views.py", "save", self.root, layout))
+        self.assertEqual(inspect(self.root)["freshness"], "fresh")
+        self.assertEqual(load(self.root), state)
+        # Read-only calls must not trigger a rebuild, even if a snapshot is stale.
+        add_item(self.root, kind="Idea", title="Later work", module="topic")
+        self.assertEqual(mutate("v02_project.py", "session-list", self.root), "")
+        self.assertEqual(inspect(self.root)["freshness"], "stale")
+
+    def test_cli_failure_report_preserves_committed_result(self):
+        self.candidates()
+        generate(self.root, confirmed=True)
+        decide(self.root, "on-change", confirmed=True)
+        registry_path(self.root).write_text('{"schema_version":"invalid"}', encoding="utf-8")
+        p = self.cli("branch-create", self.root, "--title", "Committed synthetic route",
+                     "--goal", "Toy", "--stop-condition", "Stop",
+                     script="v02_project.py", check=False)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertTrue(json.loads(p.stdout))
+        self.assertIn('"mutation_committed": true', p.stderr)
+        self.assertIn('"freshness": "regeneration-failed"', p.stderr)
+        self.assertTrue(any(i["title"] == "Committed synthetic route"
+                            for i in load(self.root)["items"]))
+
+
 if __name__ == "__main__":
     unittest.main()
