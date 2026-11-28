@@ -259,21 +259,73 @@ def _render(data):
         return "<ul>"+ "".join("<li><strong>"+esc(e["from"])+"</strong> "+esc(labels.get(e["from"],""))+
             " <span class=relation>"+esc(e["type"])+" → </span> <strong>"+esc(e["to"])+"</strong> "+
             esc(labels.get(e["to"],""))+" <small>"+esc(e["collection"])+"</small></li>" for e in edges)+"</ul>"
+    def diagram(edges,seeds,kind):
+        # Layout is only for reading: arrows preserve the recorded direction.
+        if not edges:
+            return p("暂无记录关系；不推断缺失路径。")
+        ids=sorted({e[k] for e in edges for k in ("from","to")} | set(seeds))
+        if len(ids)>60:
+            return p("关系超过 60 个节点；完整关系见下方列表。")
+        depth={i:0 for i in seeds}; queue=deque(seeds); neighbors={}
+        for e in edges:
+            neighbors.setdefault(e["from"],set()).add(e["to"])
+            neighbors.setdefault(e["to"],set()).add(e["from"])
+        while queue:
+            i=queue.popleft()
+            for other in sorted(neighbors.get(i,set())):
+                if other not in depth:
+                    depth[other]=min(depth[i]+1,5);queue.append(other)
+        layers={}
+        for i in ids:
+            layers.setdefault(depth.get(i,0),[]).append(i)
+        pos={}; width=(max(layers)+1)*240+24; height=max(len(v) for v in layers.values())*90+24
+        for layer,group in sorted(layers.items()):
+            for n,i in enumerate(group):
+                pos[i]=(12+layer*240,12+n*90)
+        lines=[]
+        for e in edges:
+            ax,ay=pos[e["from"]];bx,by=pos[e["to"]]
+            color=("#a83751" if e["type"] in ("contradicts","blocks") else
+                   "#7956a8" if kind=="idea" else "#317b82")
+            direction=1 if bx>=ax else -1
+            x1=ax+(174 if direction==1 else 0); x2=bx+(0 if direction==1 else 174)
+            y1=ay+27;y2=by+27
+            if ax==bx:
+                x1=ax+174;x2=bx+174; bend=36
+            else:
+                bend=max(25,abs(x2-x1)//2)*direction
+            path=f"M{x1} {y1} C{x1+bend} {y1} {x2-bend if ax!=bx else x2+bend} {y2} {x2} {y2}"
+            lines.append(f'<path d="{path}" fill="none" stroke="{color}" stroke-width="1.8" marker-end="url(#arrow-{kind})"><title>'+esc(e["from"]+" "+e["type"]+" "+e["to"])+'</title></path>')
+        nodes=[]
+        for i,(x,y) in pos.items():
+            title=labels.get(i,i);short=title if len(title)<=19 else title[:18]+"…"
+            fill="#e3f2f1" if i in seeds else "#ffffff"
+            nodes.append(f'<g><rect x="{x}" y="{y}" width="174" height="54" rx="7" fill="{fill}" stroke="#849aaa"/><text x="{x+9}" y="{y+19}" font-size="11" fill="#3c566b">'+esc(i)+'</text><text x="'+str(x+9)+'" y="'+str(y+38)+'" font-size="12" fill="#233649">'+esc(short)+'</text><title>'+esc(title)+'</title></g>')
+        return '<div class="diagram"><svg role="img" aria-label="Recorded route '+kind+'" xmlns="http://www.w3.org/2000/svg" width="'+str(width)+'" height="'+str(height)+'" viewBox="0 0 '+str(width)+' '+str(height)+'"><defs><marker id="arrow-'+kind+'" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#657a8a"/></marker></defs>'+''.join(lines)+''.join(nodes)+'</svg></div>'+p("箭头为实际记录方向；节点位置只辅助阅读，不表示科学因果。")
+    def evidence_table(rows):
+        if not rows:
+            return p("暂无明确的 scoped evidence links。")
+        out=['<div class="table"><table><thead><tr><th>Claim</th><th>证据</th><th>关系 / 范围</th><th>质量 / 复核</th></tr></thead><tbody>']
+        for r in rows:
+            values=[r["claim_id"],r["evidence_id"],r["stance"]+" · "+r["scope"],
+                    r["quality"]+" · "+(", ".join(r["review_flags"]) or "记录存在，非独立验证")]
+            out.append("<tr>"+''.join("<td>"+esc(v)+"</td>" for v in values)+"</tr>")
+        return ''.join(out)+"</tbody></table></div>"
     sections="".join(block(r["label"],p(r["text"])+obj(r["refs"])) for r in data["sections"])
     science=data["scientific"]
     body=block("01 当前确认的论文素材",sections or p("未选择当前章节"))
-    body+=block("02 科学证据链 · 实际关系",graph(science["edges"])+
-        block("Claim / Evidence 对照",obj(science["claim_evidence"]))+
+    body+=block("02 科学证据链 · 实际关系",diagram(science["edges"],data["targets"],"science")+graph(science["edges"])+
+        block("Claim / Evidence 对照",evidence_table(science["claim_evidence"])+obj(science["claim_evidence"]))+
         block("实验记录与工件核验",obj(science["runs"]))+
         block("里程碑与验收标准",obj(science["milestones"]))+
         block("科研实体及当前状态",obj(science["nodes"])))
-    body+=block("03 思路演化链 · 不继承证据",graph(data["evolution"]["edges"])+
+    body+=block("03 思路演化链 · 不继承证据",diagram(data["evolution"]["edges"],data["targets"],"idea")+graph(data["evolution"]["edges"])+
         block("历史来源",obj(data["evolution"]["nodes"])))
     body+=block("04 决策溯源链 · 仅记录",obj(data["decisions"]))
     body+=block("05 待复核与缺口 · "+str(len(data["gaps"]))+" 项",obj(data["gaps"]))
     return ('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'">'
-        '<title>Research Paper Material — Review</title><style>body{margin:0;background:#f4f7fa;color:#233649;font:16px/1.6 system-ui,sans-serif}main{max-width:960px;margin:auto;padding:24px}header,details{background:white;border:1px solid #dce4eb;border-radius:10px;padding:16px;margin:12px 0}header{border-top:4px solid #176a71}summary{cursor:pointer;font-weight:650}pre,p,li{white-space:pre-wrap;overflow-wrap:anywhere}pre{font-size:12px;background:#f5f7fa;padding:12px}small{color:#657a8a}.relation{color:#176a71;font-weight:600}h1{font-size:clamp(1.5rem,4vw,2rem)}</style></head><body><main><header>'
+        '<title>Research Paper Material — Review</title><style>body{margin:0;background:#f4f7fa;color:#233649;font:16px/1.6 system-ui,sans-serif}main{max-width:960px;margin:auto;padding:24px}header,details{background:white;border:1px solid #dce4eb;border-radius:10px;padding:16px;margin:12px 0}header{border-top:4px solid #176a71}summary{cursor:pointer;font-weight:650}pre,p,li{white-space:pre-wrap;overflow-wrap:anywhere}pre{font-size:12px;background:#f5f7fa;padding:12px}small{color:#657a8a}.relation{color:#176a71;font-weight:600}h1{font-size:clamp(1.5rem,4vw,2rem)}.diagram,.table{overflow:auto;max-width:100%;margin:12px 0}.diagram{background:#f5f8fa;border:1px solid #dce4eb;border-radius:8px}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #dce4eb;text-align:left;padding:8px;vertical-align:top}</style></head><body><main><header>'
         '<small>RESEARCH LINEAGE · REVIEW PACKAGE</small><h1>最终科研路径与论文材料</h1>'+
         p(data["research_question"])+p("选定目标："+", ".join(data["targets"]))+
         p("项目修订 "+str(data["project_revision"])+" · 文档修订 "+str(data["brief_revision"]))+
