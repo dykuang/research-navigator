@@ -106,11 +106,15 @@ button:disabled{opacity:.5;cursor:default}
 <option value="interview">访谈 · Grilling</option>
 <option value="milestones">里程碑 · Milestones</option>
 <option value="sessions">会话上下文 · Sessions</option>
-<option value="planning">当前规划 · Planning</option><option value="archive">归档探索 · Archive</option>
+<option value="focus">当前焦点 · Focus</option><option value="lineage">路线谱系 · Lineage</option><option value="planning">当前规划 · Planning</option><option value="archive">归档探索 · Archive</option>
 </select>
 <label for="search">查找实体或 ID</label><input id="search" placeholder="输入关键词 / 节点 ID" type="search">
 <label for="module">研究模块</label><select id="module"><option value="">全部模块</option></select>
 <label for="lifecycle">生命周期</label><select id="lifecycle"><option value="">全部状态</option><option>active</option><option>parked</option><option>quarantined</option><option>retired</option><option>under-revival-review</option></select>
+<label for="evolutionRoute">研究焦点 / 路线</label><select id="evolutionRoute"><option value="">全部活跃路线</option></select>
+<label for="compareRoute">比较路线（可选）</label><select id="compareRoute"><option value="">不比较</option></select>
+<p id="evolutionSummary" class="info" aria-live="polite"></p>
+<details id="evolutionHistory"><summary>科研检查点与派生历史</summary><div id="checkpointHistory"></div><div id="lineageHistory"></div></details>
 <p id="counts"></p>
 <p class="info">一个图追踪访谈问题、答案、研究路线、证据、实验及科学里程碑。连接线不构成科学验证。</p>
 </div><div>
@@ -251,13 +255,73 @@ function chooseStartup(){
   if(layout){try{applyLayout(layout);return}catch(e){$("notice").textContent="保存布局无效，已使用默认布局："+e.message}}
   fitAll();
 }
+function routeMembers(id){
+  return new Set([id,...allEdges.filter(e=>e.type==="member-of"&&e.to===id&&!e.provenance?.context_only).map(e=>e.from)]);
+}
+function evolutionSelection(){
+  const chosen=$("evolutionRoute").value,other=$("compareRoute").value;
+  const routes=[chosen,other].filter(Boolean);
+  return routes;
+}
+function refreshEvolutionControls(reset=false){
+  const evo=graph.evolution||{},routes=graph.nodes.filter(n=>n.type==="ResearchBranch");
+  for(const name of ["evolutionRoute","compareRoute"]){
+    const select=$(name),previous=select.value;
+    const fallback=name==="evolutionRoute"&&evo.active_focus_id?"item:"+evo.active_focus_id:"";
+    const opt=document.createElement("option");opt.value="";
+    opt.textContent=name==="evolutionRoute"?"全部活跃路线":"不比较";select.replaceChildren(opt);
+    for(const route of routes){
+      const row=document.createElement("option");row.value=route.id;
+      row.textContent=route.label+" · "+route.entity_id+" · "+safeText(route.statuses?.lifecycle_status);
+      select.appendChild(row);
+    }
+    select.value=(!reset&&routes.some(r=>r.id===previous))?previous:
+      (routes.some(r=>r.id===fallback)?fallback:"");
+  }
+  const fill=(id,rows,formatter)=>{
+    const target=$(id);target.replaceChildren();
+    const heading=document.createElement("p");heading.textContent=id==="checkpointHistory"?"历史检查点（最新 20 项）":"派生事件（最新 20 项）";target.appendChild(heading);
+    for(const row of rows.slice(-20).reverse()){
+      const p=document.createElement("p");p.className="info";p.textContent=formatter(row);target.appendChild(p);
+    }
+    if(!rows.length){const p=document.createElement("p");p.textContent="暂无记录";target.appendChild(p);}
+  };
+  fill("checkpointHistory",evo.checkpoints||[],r=>r.label+" · revision "+r.project_revision+" · "+r.id);
+  fill("lineageHistory",evo.lineage||[],r=>r.mode+" · "+r.candidate_id+" ← "+(r.anchors||[]).map(a=>a.id+"@"+a.revision).join(", "));
+}
+function renderEvolutionSummary(){
+  const evo=graph.evolution||{},ids=evolutionSelection(),left=ids[0],right=ids[1];
+  let text="草稿 "+safeText(evo.draft_count??"未知")+" · 检查点 "+(evo.checkpoints||[]).length;
+  if(left&&byId.has(left)){
+    const route=byId.get(left);text+=" | "+route.label+"：目标 "+safeText(route.metadata?.branch?.goal);
+    const members=[...routeMembers(left)].map(id=>byId.get(id)).filter(Boolean);
+    const pending=members.filter(n=>n.statuses?.impact_status&&n.statuses.impact_status!=="current");
+    const actions=members.filter(n=>n.actionable&&n.metadata?.next_action).map(n=>n.metadata.next_action);
+    text+=" | 待复核 "+pending.length+(actions.length?" | 已记录下一步："+actions.slice(0,3).join("；"):"");
+    if(right&&right!==left&&byId.has(right)){
+      const a=routeMembers(left),b=routeMembers(right);
+      text+=" | 对比："+byId.get(right).label+"（目标 "+safeText(byId.get(right).metadata?.branch?.goal)+"）"+
+        " · 共享成员 "+[...a].filter(x=>b.has(x)).length+" · 各自独有 "+[...a].filter(x=>!b.has(x)).length+"/"+[...b].filter(x=>!a.has(x)).length;
+    }
+  }
+  text+=" | 仅展示记录；切换此筛选不改变科研状态或保存焦点。";
+  if(evo.warnings?.length)text+=" | "+evo.warnings.join("；");
+  $("evolutionSummary").textContent=text;
+}
 function visibleNodes(){
   const view=$("view").value,needle=$("search").value.toLocaleLowerCase().trim(),
         module=$("module").value,life=$("lifecycle").value;
+  const routes=evolutionSelection(),focusIds=new Set(routes.flatMap(r=>[...routeMembers(r)]));
+  const lineageIds=new Set(routes.length?routes:graph.nodes.filter(n=>n.type==="ResearchBranch").map(n=>n.id));
+  if(view==="lineage"){
+    let changed=true;while(changed){changed=false;for(const e of allEdges){if(!["derived-from","revives"].includes(e.type)||e.provenance?.context_only)continue;if(lineageIds.has(e.from)&&!lineageIds.has(e.to)){lineageIds.add(e.to);changed=true;}if(!routes.length&&lineageIds.has(e.to)&&!lineageIds.has(e.from)){lineageIds.add(e.from);changed=true;}}}
+  }
   let ids=graph.nodes.filter(n=>{
     const status=n.statuses||{};
     if(TYPES[view]&&!TYPES[view].has(n.type))return false;
     if(view==="planning"&&!n.actionable)return false;
+    if(view==="focus"&&(routes.length?!focusIds.has(n.id):!n.actionable))return false;
+    if(view==="lineage"&&!lineageIds.has(n.id))return false;
     if(view==="archive"&&status.lifecycle_status==="active")return false;
     if(view==="archive"&&n.kind!=="item")return false;
     if(module&&n.module!==module)return false;
@@ -282,6 +346,7 @@ function nodeColor(n){
 }
 function makeSvg(tag,attrs){const el=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,String(v)));return el}
 function render(){
+  renderEvolutionSummary();
   const visible=visibleNodes();world.style.transform="translate("+state.camera.x+"px,"+state.camera.y+"px) scale("+state.camera.z+")";
   cards.replaceChildren();svg.replaceChildren();
   const defs=makeSvg("defs",{});
@@ -670,6 +735,7 @@ async function connectLive(){
     const changedProject=graph.project_id&&graph.project_id!==fresh.project_id;
     if(changedProject)throw Error("Project ID changed unexpectedly");
     graph=fresh;byId=new Map(graph.nodes.map(n=>[n.id,n]));allEdges=graph.edges;
+    refreshEvolutionControls(true);
     snapshotKey="rn-unified:"+graph.project_id+":views";
     liveReady=true;
     chooseStartup();
@@ -688,6 +754,7 @@ function initializeFreshGraph(fresh){
   const previousRevision=graph.project_revision;
   const previousContextRevision=graph.context_revision;
   graph=fresh;byId=new Map(graph.nodes.map(n=>[n.id,n]));allEdges=graph.edges;
+  refreshEvolutionControls();
   state.positions={...defaultPositions(),...Object.fromEntries(Object.entries(state.positions).filter(([id])=>byId.has(id)))};
   state.hidden=new Set([...state.hidden].filter(id=>byId.has(id)));
   if(state.selected&&!byId.has(state.selected))state.selected=null;
@@ -955,6 +1022,7 @@ function exportSvg(){
   exportText("research-canvas-revision-"+graph.project_revision+".svg",
     new XMLSerializer().serializeToString(out),"image/svg+xml");
 }
+for(const button of ["evolutionRoute","compareRoute"])$(button).addEventListener("change",()=>{if(!["focus","lineage"].includes($("view").value))$("view").value="focus";fitAll()});
 for(const button of ["view","module","lifecycle"])$(button).addEventListener("change",()=>{render();fitAll()});
 $("search").addEventListener("input",render);
 $("zoomIn").onclick=()=>zoomAt(1.2,viewport.clientWidth/2,viewport.clientHeight/2);
@@ -1007,6 +1075,7 @@ viewport.addEventListener("keydown",ev=>{
 $("projectName").textContent="项目 "+graph.project_id.slice(0,8)+" · 修订 "+graph.project_revision+" · "+graph.nodes.length+" 节点";
 notice("科研布局与状态分离 · 移动节点不修改权威研究记录");
 initSemantic();
+refreshEvolutionControls(true);
 if(liveToken){connectLive()}else{chooseStartup();showOffline()}
 
 })();
