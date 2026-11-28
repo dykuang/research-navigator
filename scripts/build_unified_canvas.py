@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Build one offline unified research node editor, preserving the classic Canvas."""
 from pathlib import Path
+import html
+from rn_core import now
 import argparse
 
 from rn_core import paths, atomic_text, ResearchError
@@ -15,10 +17,19 @@ def build_unified(root):
     src = template.read_text(encoding="utf-8")
     if src.count("__RN_GRAPH_JSON__") != 1 or src.count("__RN_VIEWS_JSON__") != 1:
         raise ResearchError("unified canvas template payload markers are invalid")
-    html = (src.replace("__RN_GRAPH_JSON__", embedded_json(graph))
-               .replace("__RN_VIEWS_JSON__", embedded_json(views)))
+    # Insert the provenance before embedding user-controlled graph text.
+    stamp = ("Offline snapshot | generated " + now() +
+             " | research revision " + str(graph["project_revision"]) +
+             " | interview revision " + str(graph["interview"]["revision"]) +
+             " | context revision " + str(graph["context_revision"]) +
+             " | regenerate and reload manually; current freshness is unknown offline.")
+    src = src.replace("<body>", "<body><aside id=\"rn-snapshot-provenance\" style=\"padding:6px 12px;font-size:12px;position:relative;z-index:1\">" + html.escape(stamp) + "</aside>", 1)
+    # Split the original template once; never replace placeholders inside injected JSON.
+    import re
+    payloads = {"__RN_GRAPH_JSON__": embedded_json(graph), "__RN_VIEWS_JSON__": embedded_json(views)}
+    output = re.sub(r"__RN_GRAPH_JSON__|__RN_VIEWS_JSON__", lambda m: payloads[m.group()], src)
     destination = paths(root)["root"] / "research" / "canvas" / "unified.html"
-    atomic_text(destination, html)
+    atomic_text(destination, output)
     return destination
 
 if __name__=="__main__":
