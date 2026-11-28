@@ -28,8 +28,9 @@ def _input(root):
     questions = interview["questions"] if usable else []
     open_questions = [{"id":q["id"],"question":q["text"],"status":q["status"]}
                       for q in questions if q["status"]!="answered"]
-    confirmed_count = sum(q["status"]=="answered" and q["confirmed_by"] in ("user","mentor")
-                          for q in questions)
+    open_questions.extend({"id":r["ref"]["question_id"],"question":"Prior answer requires scope review",
+                           "status":"scope-review"} for r in brief.get("pending_answers",[]))
+    confirmed_count = brief["current_answer_count"]
     keys = {r["key"] for r in brief["sections"]}
     has_content = bool(brief["sections"] or brief["confirmed_answers"])
     # Conservative recommendation hint, not a claim of completeness or a
