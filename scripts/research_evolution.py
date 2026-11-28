@@ -34,7 +34,7 @@ def normalize(spec):
         raise ResearchError("Evolution request must be an object")
     allowed = {"mode", "parents", "checkpoint", "title", "description", "reason",
                "goal", "stop_conditions", "shared_ids", "replace_project_question",
-               "new_conditions"}
+               "new_conditions", "target_route"}
     if set(spec) - allowed:
         raise ResearchError("Unknown evolution request fields")
     mode = spec.get("mode")
@@ -70,7 +70,11 @@ def normalize(spec):
         conditions = bounded(conditions, "new test conditions")
     elif conditions:
         raise ResearchError("new_conditions is for selective revival")
+    target = spec.get("target_route")
+    if target is not None and (mode != "cherry-pick" or not isinstance(target, str) or not target):
+        raise ResearchError("Target route is only supported for selective revival")
     return {"mode": mode, "parents": parents, "checkpoint": checkpoint,
+            "target_route": target,
             "title": bounded(spec.get("title"), "title", 300),
             "description": bounded(spec.get("description"), "candidate description"),
             "reason": bounded(spec.get("reason"), "decision rationale"),
@@ -121,6 +125,14 @@ def _preview(root, state, spec):
     validate_state(state, strict=True)
     current, pinned, historical = _parent_versions(root, state, spec)
     shared = _shared(state, historical, spec)
+    target = None
+    if spec["target_route"]:
+        route = item_by_id(state, spec["target_route"])
+        if (route["type"] != "ResearchBranch" or route["lifecycle_status"] != "active"
+                or route["impact_status"] != "current" or route["review_status"] == "rejected"):
+            raise ResearchError("Target must be an active, current, non-rejected research route")
+        target = {"id": route["id"], "revision": route["revision"], "title": route["title"],
+                  "goal": route["branch"]["goal"], "stop_conditions": route["branch"]["stop_conditions"]}
     mode = spec["mode"]
     review = set()
     if mode == "revise":
@@ -141,7 +153,7 @@ def _preview(root, state, spec):
     approval_digest = digest({"state": state, "request": spec, "anchors": anchors})
     return {"request": spec, "project_revision": state["project"]["revision"],
             "approval_digest": approval_digest, "anchors": anchors,
-            "review_candidates": review, "shared_references": shared,
+            "review_candidates": review, "shared_references": shared, "target_route": target,
             "conflicts": [{"id": a["id"], "goal": a.get("branch", {}).get("goal"),
                            "stop_conditions": a.get("branch", {}).get("stop_conditions")}
                           for a in pinned if a["type"] == "ResearchBranch"],
@@ -181,6 +193,8 @@ def apply(root, spec, *, approval_digest, confirmed=False):
                                        "type": "derived-from"})
         for ident in plan["shared_references"]:
             state["relations"].append({"from": ident, "to": candidate["id"], "type": "member-of"})
+        if plan["target_route"]:
+            state["relations"].append({"from": candidate["id"], "to": plan["target_route"]["id"], "type": "member-of"})
         event = {"action": "research-evolution-created", "actor": "user",
                  "item_id": candidate["id"], "reason": spec["reason"],
                  "evolution_mode": mode, "anchors": plan["anchors"],
