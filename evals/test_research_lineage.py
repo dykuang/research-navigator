@@ -54,6 +54,7 @@ class ResearchLineageTests(unittest.TestCase):
         idea={n["id"] for n in report["evolution"]["nodes"]}
         self.assertIn(shared["id"],scientific)
         self.assertIn(old["id"],idea)
+        self.assertNotIn(sibling["id"],scientific|idea)
         # The shared baseline has membership in multiple routes, but no
         # traversal from those routes to their other claims.
         self.assertNotIn(prior["id"],scientific|idea)
