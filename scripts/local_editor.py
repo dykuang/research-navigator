@@ -206,7 +206,9 @@ def create_handler(root, token, port):
                 try:
                     state = load(root)
                     validate_state(state, strict=True)
+                    from research_brief import projection
                     self._send(200, {
+                        "brief":projection(root,state),
                         "project":state["project"],"items":state["items"],
                         "relations":state["relations"],"sources":state["sources"],
                         "events":state["events"][-80:],"generated_at":now(),
