@@ -219,6 +219,16 @@ def apply(root,section,text,refs,*,approval_digest,confirmed=False,actor="user")
         return view(root,state)
 
 
+def projection(root,state=None):
+    """Optional read-only projection; corruption must not break other workspaces."""
+    try:
+        return view(root,state)
+    except (ResearchError,OSError,ValueError,KeyError,TypeError):
+        return {"sections":[],"confirmed_answers":[],"pending_review":[],
+                "warning":"Research brief unavailable; inspect project-local source records",
+                "confirmation_is_not_scientific_validation":True}
+
+
 def markdown(doc):
     # Plain text from confirmed records, not generated academic claims.
     lines=["# 当前科研主线","", "研究问题（项目记录）："+doc["research_question"],
