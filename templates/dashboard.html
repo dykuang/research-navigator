@@ -7,7 +7,7 @@
 </style></head><body>
 <script id="rn-data" type="application/json">__EMBEDDED_STATE_JSON__</script>
 <div class="app"><aside class="sidebar"><div class="brand-mark">◈</div><div class="brand">Research Navigator<span>RESEARCH WORKBENCH</span></div><div class="navgroup">Workspace</div><nav class="navlist" id="nav">
-<button class="navbtn active" data-view="overview"><b>01</b> 项目总览</button><button class="navbtn" data-view="items"><b>02</b> 研究实体</button><button class="navbtn" data-view="archive"><b>03</b> 想法冷藏库</button><button class="navbtn" data-view="graph"><b>04</b> 证据与依赖图</button><button class="navbtn" data-view="history"><b>05</b> 决策与历史</button><a class="navbtn" href="../canvas/index.html" style="display:block;text-decoration:none"><b>06</b> 无限研究画布</a></nav><div class="sidebar-foot">离线只读工作台<br/>所有状态更改须由 Agent / CLI 执行并重新生成此页面。<br/><span id="sidebarTime"></span></div></aside>
+<button class="navbtn active" data-view="overview"><b>01</b> 项目总览</button><button class="navbtn" data-view="items"><b>02</b> 研究实体</button><button class="navbtn" data-view="archive"><b>03</b> 想法冷藏库</button><button class="navbtn" data-view="graph"><b>04</b> 证据与依赖图</button><button class="navbtn" data-view="history"><b>05</b> 决策与历史</button><a class="navbtn" href="../canvas/unified.html" id="canvasNav" style="display:block;text-decoration:none"><b>06</b> 统一研究画布</a></nav><div class="sidebar-foot">离线只读工作台<br/>所有状态更改须由 Agent / CLI 执行并重新生成此页面。<br/><span id="sidebarTime"></span></div></aside>
 <main class="main"><div class="toprow"><div class="crumb">WORKSPACE / <strong id="crumb">总览</strong></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label class="small">角色视角 <select id="role" style="border:1px solid #d9e3ea;padding:7px;border-radius:9px"><option value="student">学生</option><option value="mentor">导师</option></select></label><span class="read-only">● READ-ONLY · OFFLINE</span></div></div>
 <div class="hero"><div class="eyebrow">RESEARCH PROJECT / 研究导航</div><h1 id="heroTitle">—</h1><div class="question" id="heroQuestion"></div><div class="hero-meta"><span>当前焦点 <b id="heroFocus"></b></span><span>下一决策 <b id="heroNext"></b></span><span>项目状态更新于 <b id="heroUpdated"></b></span></div></div>
 <section class="section view" id="view-overview"><div class="section-title"><h2>项目状态快照</h2><span class="subtle">数量是记录数量，不代表科研完成百分比</span></div><div class="stats" id="stats"></div>
@@ -27,15 +27,21 @@ let DATA=JSON.parse(document.getElementById('rn-data').textContent);
 if(DATA===null){
   // The connected dashboard is a data-free shell. Never embed private
   // research metadata into an unauthenticated HTTP navigation response.
-  const token=sessionStorage.getItem('rn_canvas_local_capability');
+  let token="";
+  if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){
+    try{
+      const fragment=location.hash.startsWith("#token=")?decodeURIComponent(location.hash.slice(7)):"";
+      if(fragment){sessionStorage.setItem("rn_canvas_local_capability",fragment);history.replaceState(null,"",location.pathname);}
+      token=fragment||sessionStorage.getItem("rn_canvas_local_capability")||"";
+    }catch(e){ /* fail closed */ }
+  }
   if(!token)throw Error('缺少本机授权，请从终端启动的私有地址重新打开画布。');
   const res=await fetch('/api/dashboard',{cache:'no-store',headers:{'X-RN-Token':token}});
   if(!res.ok)throw Error('Dashboard access denied: HTTP '+res.status);
   DATA=await res.json();
   // Offline dashboard link remains file-relative; live dashboard returns to
   // the authenticated shell without inserting capability tokens in URLs.
-  const canvasLink=document.querySelector('a[href="../canvas/index.html"]');
-  if(canvasLink)canvasLink.href='/canvas';
+  document.getElementById('canvasNav').href='/unified';
 }
 const ITEMS=DATA.items||[],REL=DATA.relations||[],SRC=DATA.sources||[],EV=DATA.events||[];
 const MOD={topic:'选题',literature:'文献与基线',experiment:'实验方案',pivot:'路线调整',synthesis:'总结交付'};
