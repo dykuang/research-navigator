@@ -107,6 +107,12 @@ class EvolutionFoundationTests(unittest.TestCase):
         cp = create(self.root, "Both routes", confirmed=True)
         change_status(self.root, a["id"], "lifecycle_status", "parked", "Toy limitation",
                       actor="user", failure_scope="One toy split", revival_triggers="New data")
+        # A local route archive does not alter another route or shared inputs.
+        local_diff = preview(self.root, cp["id"])
+        self.assertIn(a["id"], local_diff["items"]["changed"])
+        self.assertNotIn(shared["id"], local_diff["items"]["changed"])
+        self.assertNotIn(b["id"], local_diff["items"]["changed"])
+        # A global question change intentionally requires broader scope review.
         set_project(self.root, research_question="Revised synthetic objective", actor="user")
         current = load(self.root)
         diff = preview(self.root, cp["id"])
@@ -114,7 +120,8 @@ class EvolutionFoundationTests(unittest.TestCase):
         self.assertTrue(diff["scope_review_required"])
         self.assertIn(a["id"], diff["items"]["changed"])
         self.assertNotIn(shared["id"], diff["items"]["changed"])
-        self.assertNotIn(b["id"], diff["items"]["changed"])
+        self.assertIn(b["id"], diff["items"]["changed"])
+        self.assertEqual(diff["items"]["changed"][b["id"]]["impact_status"]["after"], "needs-review")
         impact = impact_preview(current, [a["id"]])
         self.assertIn(m["id"], impact["potential_review"])
         self.assertIn(shared["id"], impact["not_reached"])
