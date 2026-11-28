@@ -146,6 +146,41 @@ def _save(root,doc,project):
     atomic_json(interview_path(root),doc)
     return copy.deepcopy(doc)
 
+def scope_digest(state):
+    """Bind answers to a scientific scope event, not an unrelated revision."""
+    from canvas_opportunity import digest
+    changes=[e["event_id"] for e in state["events"] if e.get("action")=="project-updated"
+             and "research_question" in (e.get("after") or {})]
+    return digest({"question":state["project"].get("research_question",""),
+                   "last_scope_event":changes[-1] if changes else None})
+
+
+def answer_scope_current(state,doc,question_id):
+    """Legacy answers without an exact scope binding are conservative after a scope change."""
+    expected=scope_digest(state)
+    changed=any(e.get("action")=="project-updated" and "research_question" in (e.get("after") or {})
+                for e in state["events"])
+    by_id={q["id"]:q for q in doc["questions"]}
+    latest={}
+    for event in doc["history"]:
+        detail=event.get("detail")
+        if event.get("action","").startswith("answer-") and isinstance(detail,dict):
+            latest[detail.get("question_id")]=detail
+    seen=set(); pending=[question_id]
+    while pending:
+        ident=pending.pop()
+        if ident in seen:continue
+        seen.add(ident)
+        q=by_id.get(ident)
+        if not q or q["status"]!="answered" or q["confirmed_by"] not in ("user","mentor"):
+            return False
+        pinned=latest.get(ident,{}).get("scope_digest")
+        if (pinned is None and changed) or (pinned is not None and pinned!=expected):
+            return False
+        pending.extend(q["depends_on"])
+    return True
+
+
 def _mutate(root,fn,*,expected_revision=None):
     with workspace_lock(root):
         project=_project(root)
@@ -153,7 +188,12 @@ def _mutate(root,fn,*,expected_revision=None):
         if expected_revision is not None and doc["revision"]!=expected_revision:
             raise ResearchError("stale interview revision: expected %s actual %s"%
                                 (expected_revision,doc["revision"]))
+        old_count=len(doc["history"])
         result=fn(doc)
+        # New answer events bind the exact canonical scope within the lock.
+        for event in doc["history"][old_count:]:
+            if event["action"]=="answer-answered":
+                event["detail"]["scope_digest"]=scope_digest(load(root))
         doc["last_seen_project_revision"]=project["revision"]
         saved=_save(root,doc,project)
         return saved if result is None else result

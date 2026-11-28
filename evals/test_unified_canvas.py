@@ -240,7 +240,8 @@ class UnifiedGraphTests(unittest.TestCase):
         classic=build_canvas(self.root)
         self.assertTrue(classic.exists())
         self.assertIn("经典画布仍可使用",classic.read_text(encoding="utf-8"))
-        self.assertNotIn('href="unified.html"',classic.read_text(encoding="utf-8"))
+        self.assertNotIn('<a href="unified.html" id="unifiedNav">',classic.read_text(encoding="utf-8"))
+        self.assertIn('href="../canvas/index.html" id="canvasNav"', (self.root/"research/dashboard/index.html").read_text(encoding="utf-8"))
         self.assertEqual(load(self.root),original)
 
 if __name__=="__main__":unittest.main()

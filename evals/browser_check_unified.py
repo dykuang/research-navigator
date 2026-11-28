@@ -69,6 +69,21 @@ def main():
                 forbidden=page.request.get(base+"/api/unified-graph")
                 assert forbidden.status==403
                 page.goto(base+"/unified#token="+token)
+                expect(page.locator("#projectName")).to_contain_text("实时修订")
+                expect(page.locator("#stageOverview")).to_be_visible()
+                expect(page.locator(".node")).to_have_count(0)
+                page.locator("#classicCanvasLink").click()
+                expect(page).to_have_url(base+"/canvas")
+                page.locator("#unifiedNav").click()
+                expect(page).to_have_url(base+"/unified")
+                expect(page.locator("#projectName")).to_contain_text("实时修订")
+                page.locator("#briefLink").click()
+                expect(page).to_have_url(base+"/dashboard/index.html#brief")
+                expect(page.locator("#view-brief")).to_be_visible()
+                page.locator("#canvasNav").click()
+                expect(page).to_have_url(base+"/unified")
+                expect(page.locator("#projectName")).to_contain_text("实时修订")
+                page.locator("#view").select_option("all")
                 page.locator('[data-node="'+source+'"]').wait_for()
                 expect(page.locator("#projectName")).to_contain_text("节点")
                 assert "Unified Research Node Editor" in page.title()
@@ -183,6 +198,7 @@ def check_offline_lifecycle():
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(canvas_path(root).as_uri())
                 expect(page.locator("#rn-snapshot-provenance")).to_contain_text("unknown offline")
+                page.locator("#view").select_option("all")
                 expect(page.locator('[data-node="item:'+hostile["id"]+'"]')).to_have_count(1)
                 assert page.evaluate("window.rnInjected === undefined")
                 new = add_item(root, kind="Idea", module="topic", title="New synthetic idea")
@@ -191,6 +207,7 @@ def check_offline_lifecycle():
                 selector = '[data-node="item:'+new["id"]+'"]'
                 assert page.locator(selector).count() == 0
                 page.reload()
+                page.locator("#view").select_option("all")
                 expect(page.locator(selector)).to_have_count(1)
                 assert not errors, errors
             finally:
@@ -234,6 +251,24 @@ def check_evolution_workspace():
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(canvas_path(root).as_uri())
+                expect(page.locator("#stageOverview")).to_be_visible()
+                expect(page.locator(".node")).to_have_count(0)
+                page.locator('[data-expand-stage="pivot"]').click()
+                expect(page.locator('[data-node="item:'+d["id"]+'"]')).to_have_count(1)
+                expect(page.locator('[data-node="item:'+baseline["id"]+'"]')).to_have_count(0)
+                page.locator('#stageNav [data-stage="literature"]').click()
+                expect(page.locator('[data-node="item:'+baseline["id"]+'"]')).to_have_count(1)
+                expect(page.locator('[data-relation="member-of"]')).to_have_count(3)
+                page.locator("#collapseStages").click()
+                expect(page.locator("#stageOverview")).to_be_visible()
+                page.locator("#classicCanvasLink").click()
+                expect(page).to_have_url((root/"research/canvas/index.html").as_uri())
+                page.locator("#unifiedNav").click()
+                expect(page).to_have_url(canvas_path(root).as_uri())
+                page.locator("#briefLink").click()
+                expect(page.locator("#view-brief")).to_be_visible()
+                page.locator("#canvasNav").click()
+                expect(page).to_have_url(canvas_path(root).as_uri())
                 expect(page.locator("#evolutionRoute")).to_have_value("item:"+d["id"])
                 page.locator("#view").select_option("focus")
                 expect(page.locator('[data-node="item:'+baseline["id"]+'"]')).to_have_count(1)
@@ -256,7 +291,84 @@ def check_evolution_workspace():
     assert not Path(folder).exists()
     print("PASS: evolution workspace focus, compare, lineage, checkpoint history, privacy and cleanup")
 
+def check_blueprint_lite():
+    from blueprint import build, output_path
+    with tempfile.TemporaryDirectory(prefix="rn-lite-browser-") as folder:
+        root=Path(folder)
+        init_project(root,"SYNTHETIC Lite","Toy research question")
+        start(root,topic="Toy design")
+        add_questions(root,[question()])
+        answer(root,"Q-0001",choice_id="other",custom_answer="Private synthetic confirmed content",
+               supplement="Scope only")
+        before=load(root)
+        interview=read(root)
+        build(root,confirmed=True)
+        with sync_playwright() as playwright:
+            browser=playwright.chromium.launch(headless=True)
+            try:
+                page=browser.new_page(viewport={"width":390,"height":844})
+                errors=[]
+                requests=[]
+                page.on("pageerror",lambda e:errors.append(str(e)))
+                page.on("request",lambda req:requests.append(req.url))
+                page.goto(output_path(root).as_uri())
+                expect(page.locator("h1")).to_have_text("SYNTHETIC Lite")
+                expect(page.locator("details[open]")).to_have_count(0)
+                expect(page.get_by_text("Private synthetic confirmed content",exact=True)).to_be_hidden()
+                page.locator("#module-answers > summary").click()
+                expect(page.locator("#module-answers")).to_have_attribute("open","")
+                expect(page.get_by_text("Private synthetic confirmed content",exact=True)).to_be_hidden()
+                page.locator("#module-answers .question > summary").click()
+                expect(page.get_by_text("Private synthetic confirmed content",exact=True)).to_be_visible()
+                page.locator("#module-plan > summary").click()
+                expect(page.locator("#module-plan")).to_have_attribute("open","")
+                page.locator("#module-answers > summary").click()
+                expect(page.get_by_text("Private synthetic confirmed content",exact=True)).to_be_hidden()
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                assert not any(url.startswith(("http:","https:")) for url in requests),requests
+                assert not errors,errors
+                assert load(root)==before and read(root)==interview
+                assert not (root/"research/canvas").exists()
+            finally:
+                browser.close()
+    assert not Path(folder).exists()
+    print("PASS: Blueprint Lite overview, nested disclosure, mobile, no external requests or science writes")
+
+def check_paper_material():
+    from research_lineage import preview, export, output_path
+    from rn_core import add_relation
+    with tempfile.TemporaryDirectory(prefix="rn-lineage-browser-") as folder:
+        root=Path(folder)
+        init_project(root,"SYNTHETIC paper","Toy question")
+        claim=add_item(root,kind="Claim",module="synthesis",title="Selected candidate")
+        method=add_item(root,kind="Method",module="experiment",title="Toy method")
+        add_relation(root,claim["id"],method["id"],"depends-on")
+        before=load(root)
+        report=preview(root,[claim["id"]],[])
+        export(root,[claim["id"]],[],approval_digest=report["approval_digest"],confirmed=True)
+        with sync_playwright() as playwright:
+            browser=playwright.chromium.launch(headless=True)
+            try:
+                page=browser.new_page(viewport={"width":1100,"height":800})
+                errors=[]
+                page.on("pageerror",lambda e:errors.append(str(e)))
+                page.goto(output_path(root).as_uri())
+                expect(page.locator("details[open]")).to_have_count(0)
+                page.get_by_text("02 科学证据链 · 实际关系",exact=True).click()
+                expect(page.locator('svg[aria-label="Recorded route science"]')).to_be_visible()
+                expect(page.locator('svg[aria-label="Recorded route science"] path[marker-end]')).to_have_count(1)
+                page.get_by_text("Claim / Evidence 对照",exact=True).click()
+                expect(page.get_by_text("暂无明确的 scoped evidence links。",exact=True)).to_be_visible()
+                assert not errors,errors
+                assert load(root)==before
+            finally:
+                browser.close()
+    assert not Path(folder).exists()
+    print("PASS: paper material disclosure, recorded route SVG, missing evidence and no state mutation")
+
 if __name__=="__main__":
     main()
     check_offline_lifecycle()
     check_evolution_workspace()
+    check_blueprint_lite()
+    check_paper_material()

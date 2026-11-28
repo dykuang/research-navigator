@@ -56,11 +56,16 @@ preview and human approval workflow (no direct browser research writes)</p>
 no outbound requests or third-party assets. Missing bridge means read-only.</small>
 <script nonce="__NONCE__">
 "use strict";
-const token=decodeURIComponent(location.hash.replace(/^#token=/,""));
-history.replaceState(null,"",location.pathname);
+const fragment=location.hash.startsWith("#token=")?decodeURIComponent(location.hash.slice(7)):"";
+let token=fragment;
+try{
+  if(fragment)sessionStorage.setItem("rn_canvas_local_capability",fragment);
+  else token=sessionStorage.getItem("rn_canvas_local_capability")||"";
+}catch(e){}
+if(fragment)history.replaceState(null,"",location.pathname);
 let revision=null;
 const output=document.getElementById("output");
-document.getElementById("canvasLink").href="/canvas#token="+encodeURIComponent(token);
+document.getElementById("canvasLink").href="/unified";
 function show(value){output.textContent=typeof value==="string"?value:JSON.stringify(value,null,2);}
 async function request(path,method="GET",payload=null){
   if(!token) throw Error("No access token; reopen the URL printed in your terminal.");
@@ -201,7 +206,9 @@ def create_handler(root, token, port):
                 try:
                     state = load(root)
                     validate_state(state, strict=True)
+                    from research_brief import projection
                     self._send(200, {
+                        "brief":projection(root,state),
                         "project":state["project"],"items":state["items"],
                         "relations":state["relations"],"sources":state["sources"],
                         "events":state["events"][-80:],"generated_at":now(),

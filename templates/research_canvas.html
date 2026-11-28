@@ -75,7 +75,7 @@ button:disabled{opacity:.5;cursor:default}
 <script type="application/json" id="rn-graph">__RN_GRAPH_JSON__</script>
 <script type="application/json" id="rn-views">__RN_VIEWS_JSON__</script>
 <div id="app">
-<header><strong>◈ Research Canvas</strong><small id="projectName">科研导航 · 画布只读数据</small><a href="../dashboard/index.html">返回经典工作台</a></header>
+<header><strong>◈ Research Canvas</strong><small id="projectName">科研导航 · 画布只读数据</small><a href="unified.html" id="unifiedNav">统一节点画布</a> · <a href="../dashboard/index.html#brief" id="briefLink">当前科研主线</a> · <a href="../dashboard/index.html">返回经典工作台</a></header>
 <aside><div>
 <h2>研究探索</h2>
 <label for="view">视图</label><select id="view">
@@ -415,6 +415,11 @@ function renderMini(){
 const fragmentToken=decodeURIComponent(location.hash.replace(/^#token=/,""));
 let liveToken=fragmentToken;
 if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){
+  if(location.pathname==="/canvas"){
+    const back=document.querySelector('header a[href="../dashboard/index.html"]');if(back)back.href="/dashboard/index.html";
+    document.getElementById("briefLink").href="/dashboard/index.html#brief";
+    const unified=document.getElementById("unifiedNav");if(unified)unified.href="/unified";
+  }
   try{
     if(fragmentToken)sessionStorage.setItem("rn_canvas_local_capability",fragmentToken);
     else liveToken=sessionStorage.getItem("rn_canvas_local_capability")||"";

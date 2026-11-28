@@ -72,7 +72,7 @@ class CanvasTests(unittest.TestCase):
         old=build(self.root)
         self.assertTrue(old.exists())
         self.assertIn('id="relationSvg"',old.read_text(encoding="utf-8"))
-        self.assertIn('../canvas/index.html',old.read_text(encoding="utf-8"))
+        self.assertIn('href="../canvas/unified.html" id="canvasNav"',old.read_text(encoding="utf-8"))
         self.assertTrue((self.root/"research"/"canvas"/"index.html").exists())
     def test_canvas_scripts_compile_with_node_if_available(self):
         if not shutil.which("node"):
