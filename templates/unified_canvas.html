@@ -110,7 +110,7 @@ button:disabled{opacity:.5;cursor:default}
 <script type="application/json" id="rn-graph">__RN_GRAPH_JSON__</script>
 <script type="application/json" id="rn-views">__RN_VIEWS_JSON__</script>
 <div id="app">
-<header><strong>◈ Unified Research Node Editor</strong><small id="projectName">科研导航 · 画布只读数据</small><a href="index.html" id="classicCanvasLink">经典画布</a> · <a href="../dashboard/index.html">返回经典工作台</a></header>
+<header><strong>◈ Unified Research Node Editor</strong><small id="projectName">科研导航 · 画布只读数据</small><a href="index.html" id="classicCanvasLink">经典画布</a> · <a href="../dashboard/index.html#brief" id="briefLink">当前科研主线</a> · <a href="../dashboard/index.html">返回经典工作台</a></header>
 <aside><div>
 <h2>研究探索</h2>
 <label for="view">视图</label><select id="view">
@@ -214,6 +214,7 @@ let wireStart=null,wireDragging=false;
 if(location.protocol==="http:"&&location.pathname==="/unified"){
  document.getElementById("classicCanvasLink").href="/canvas";
  const back=document.querySelector('header a[href="../dashboard/index.html"]');if(back)back.href="/dashboard/index.html";
+    document.getElementById("briefLink").href="/dashboard/index.html#brief";
 }
 const safeText=s=>String(s==null?"":s);
 function clamp(v,a,b){return Math.min(b,Math.max(a,v))}
