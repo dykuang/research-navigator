@@ -197,6 +197,7 @@ let snapshotKey="rn-unified:"+graph.project_id+":views";
 let wireStart=null,wireDragging=false;
 if(location.protocol==="http:"&&location.pathname==="/unified"){
  document.getElementById("classicCanvasLink").href="/canvas";
+ const back=document.querySelector('header a[href="../dashboard/index.html"]');if(back)back.href="/dashboard/index.html";
 }
 const safeText=s=>String(s==null?"":s);
 function clamp(v,a,b){return Math.min(b,Math.max(a,v))}
