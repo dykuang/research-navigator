@@ -170,3 +170,7 @@ After explicit Skill activation, start or resume the user's research in chat. No
 ## Blueprint Lite (v0.8 development)
 
 For lightweight use, activate the Skill, confirm research details through Grilling, then ask for “生成科研蓝图” or type `/blueprint` as a conversational request. Portable CLI: `python scripts/blueprint.py PROJECT_ROOT status|preview`; build with `python scripts/blueprint.py PROJECT_ROOT build --confirm`. Produces a standalone, collapsible, offline `research/brief/blueprint.html` without a Canvas or Bridge. See [workspace contract](references/research-workspace-v08.md). Actual installed-client slash command registration is not provided.
+
+## Final research lineage (v0.8 development)
+
+Use `python scripts/research_lineage.py PROJECT_ROOT preview --target CLAIM_ID --section contributions` and then `export` with the same selection, actual `--approval-digest DIGEST --confirm` after review. Creates `research/brief/paper-material.html`, a collapsed offline research route and evidence review package, not a scientifically validated manuscript. See the workspace contract.
