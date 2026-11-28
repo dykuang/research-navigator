@@ -41,7 +41,10 @@ def _interview(root):
 
 def _scope(state):
     # Focus/layout and unrelated canonical writes must not invalidate all text.
-    return digest(state["project"].get("research_question", ""))
+    changes=[e["event_id"] for e in state["events"] if e.get("action")=="project-updated"
+             and "research_question" in (e.get("after") or {})]
+    return digest({"question":state["project"].get("research_question", ""),
+                   "last_scope_event":changes[-1] if changes else None})
 
 
 def _doc(root, state):
@@ -89,7 +92,7 @@ def _normalize_ref(ref):
 
 def _question_fields(q):
     return {k:q.get(k) for k in ("id","text","answer","status","confirmed_by","selected_option_id",
-                                  "custom_answer","supplement","depends_on")}
+                                  "custom_answer","supplement","depends_on","answered_at")}
 
 
 def _resolve(root, state, interview, ref):
