@@ -9,7 +9,8 @@ import re
 from canvas_opportunity import digest
 from rn_core import (ResearchError, SCHEMA_VERSION, atomic_json, item_by_id,
                      load, now, paths, read_json, validate_state, workspace_lock)
-from rn_interview import interview_path, read as read_interview, _validate as validate_interview
+from rn_interview import (interview_path, read as read_interview, _validate as validate_interview,
+                          scope_digest as _scope, answer_scope_current)
 
 SCHEMA = "research-brief-v1"
 SECTIONS = {
@@ -38,14 +39,6 @@ def _text(value, name, maxlen=5000):
 
 def _interview(root):
     return read_interview(root) if interview_path(root).exists() else None
-
-
-def _scope(state):
-    # Focus/layout and unrelated canonical writes must not invalidate all text.
-    changes=[e["event_id"] for e in state["events"] if e.get("action")=="project-updated"
-             and "research_question" in (e.get("after") or {})]
-    return digest({"question":state["project"].get("research_question", ""),
-                   "last_scope_event":changes[-1] if changes else None})
 
 
 def _doc(root, state):
@@ -120,6 +113,8 @@ def _resolve(root, state, interview, ref):
     if not q or q["status"] != "answered" or q["confirmed_by"] not in ("user","mentor"):
         raise ResearchError("Question is not currently confirmed")
     return {"ref":ref,"digest":digest(_question_fields(q))}, {"question":q["text"],"answer":q["answer"],
+                 "scope_current":answer_scope_current(state,doc,q["id"]),
+                 "requires_explicit_carry_forward":not answer_scope_current(state,doc,q["id"]),
                  "supplement":q.get("supplement"),"confirmed_by":q["confirmed_by"]}
 
 
@@ -158,11 +153,20 @@ def view(root, state=None):
         current.append({"key":key,"label":label,"text":row["text"],"refs":refs,
                         "confirmed_by":row["confirmed_by"],"confirmed_at":row["confirmed_at"]})
         covered.update((r["interview_id"],r["question_id"]) for r in refs if r["kind"]=="question")
-    answers = []
+    answers, pending_answers = [], []
+    current_answer_count = 0
     if interview and interview["status"] != "abandoned":
         iid = interview["interview_id"]
         for q in interview["questions"]:
-            if q["status"] != "answered" or q["confirmed_by"] not in ("user","mentor") or (iid,q["id"]) in covered:
+            if q["status"] != "answered" or q["confirmed_by"] not in ("user","mentor"):
+                continue
+            if not answer_scope_current(state,interview,q["id"]):
+                if (iid,q["id"]) not in covered:
+                    pending_answers.append({"ref":{"kind":"question","interview_id":iid,"question_id":q["id"]},
+                                            "reason":"Research scope changed or legacy scope unverified; reconfirm or explicitly curate before reuse"})
+                continue
+            current_answer_count += 1
+            if (iid,q["id"]) in covered:
                 continue
             answers.append({"ref":{"kind":"question","interview_id":iid,"question_id":q["id"]},
                             "question":q["text"],"answer":q["answer"],
@@ -172,6 +176,7 @@ def view(root, state=None):
             "interview_id":interview["interview_id"] if interview else None,
             "interview_revision":interview["revision"] if interview else None,
             "sections":current,"confirmed_answers":answers,"pending_review":pending,
+            "pending_answers":pending_answers,"current_answer_count":current_answer_count,
             "confirmation_is_not_scientific_validation":True}
 
 
@@ -246,6 +251,8 @@ def markdown(doc):
             lines+=["- "+row["question"]+"："+row["answer"]+("（补充："+row["supplement"]+"）" if row["supplement"] else "")]
     if doc["pending_review"]:
         lines+=["","## 待复核章节（不纳入正文）",""]+["- "+r["label"]+"："+r["reason"] for r in doc["pending_review"]]
+    if doc.get("pending_answers"):
+        lines+=["","## 待复核的访谈回答（不纳入正文）",""]+["- "+r["ref"]["question_id"]+"："+r["reason"] for r in doc["pending_answers"]]
     return "\n".join(lines)+"\n"
 
 
