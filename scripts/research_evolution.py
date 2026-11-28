@@ -8,7 +8,8 @@ import json
 
 from canvas_opportunity import digest
 from rn_core import (ARCHIVED, ResearchError, item_by_id, load, new_item, now,
-                     validate_state, workspace_lock, write)
+                     validate_state, workspace_lock, write, scope_review_candidates,
+                     mark_scope_review)
 from research_checkpoint import read as read_checkpoint
 from research_diff import impact_preview
 from research_scratchpad import bounded
@@ -17,8 +18,6 @@ MODES = ("revise", "fallback", "fork", "cherry-pick", "recombine")
 REVISABLE = {"ResearchQuestion", "Hypothesis", "Idea", "Method", "ExperimentPath"}
 COMPONENTS = {"Idea", "Hypothesis", "Method", "Concept", "ExperimentPath"}
 SHARED = {"Baseline", "DatasetOrMaterial", "PriorWork"}
-SCOPE = {"ResearchQuestion", "Hypothesis", "Idea", "Method", "ExperimentPath",
-         "Experiment", "ResearchBranch", "Claim", "Milestone", "Task", "Decision"}
 
 
 def _list(value, name):
@@ -140,8 +139,7 @@ def _preview(root, state, spec):
         review.update(impact_preview(state, spec["parents"])["potential_review"])
     if spec["replace_project_question"]:
         # Unknown/missing graph links are not evidence of independence.
-        review.update(i["id"] for i in state["items"] if i["type"] in SCOPE
-                      and i["lifecycle_status"] == "active")
+        review.update(scope_review_candidates(state))
     review = sorted(i["id"] for i in state["items"] if i["id"] in review
                     and i["lifecycle_status"] == "active"
                     and i["type"] not in SHARED | {"Result", "ExperimentRun", "Artifact"})
@@ -222,16 +220,8 @@ def apply(root, spec, *, approval_digest, confirmed=False):
             events.append({"action": "project-updated", "actor": "user", "reason": spec["reason"],
                            "before": {"research_question": old_question},
                            "after": {"research_question": spec["title"]}})
-        for ident in plan["review_candidates"]:
-            obj = item_by_id(state, ident)
-            if obj["impact_status"] != "current":
-                continue
-            obj["impact_status"] = "needs-review"
-            obj["revision"] += 1
-            obj["updated_at"] = now()
-            events.append({"action": "impact-propagated", "actor": "user", "item_id": ident,
-                           "reason": "Explicit evolution scope review: " + candidate["id"],
-                           "before": {"impact_status": "current"}, "after": {"impact_status": "needs-review"}})
+        events += mark_scope_review(state, plan["review_candidates"], "user",
+                                    "Explicit evolution scope review: " + candidate["id"])
         write(root, state, events, expected_revision=plan["project_revision"])
         return {"candidate": candidate, "anchors": plan["anchors"],
                 "shared_references": plan["shared_references"],
