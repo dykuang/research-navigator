@@ -15,7 +15,7 @@ Never ask users to look up accessible facts you could verify yourself with autho
 3. Propose 2–5 frontier questions. Challenge overloaded terminology with examples and counterexamples; recommend precise operational definitions.
 4. After answers, record confirmed definitions in `CONTEXT.md` (glossary only) and state using CLI. User assertions are labeled user-provided, not experiments. If there is an evidence ambiguity, write `uncertain` and mark human review.
 5. Only create an ADR if (a) costly to reverse (b) surprising later (c) a real trade-off. Otherwise log a Decision item/event.
-6. Validate and build dashboard; summarize in at most five short updates, each anchored to actual files or IDs. If you did not write files, say so.
+6. Validate and check the conversation-first canvas lifecycle; build only when authorized; summarize in at most five short updates, each anchored to actual files or IDs. If you did not write files, say so.
 
 ## High-priority challenge prompts
 
@@ -54,3 +54,13 @@ If an actual Codex `request_user_input` tool is available to this Agent in its c
 For each interview question, construct a complete text fallback **before** attempting any native Codex UI. It lists every available choice, an **Other / custom free-text route**, and an **optional supplementary explanation even when the user selects a preset choice**. Run `interview.py ROOT present --question Q-0001` for a complete default chat rendering; with verified native capability use `--capability sync` or `--capability async` to preview a native candidate and a fallback together. The CLI never invokes Codex UI by itself.
 
 If the runtime tool is missing, blocked, errors, times out, is cancelled, displays nothing, or yields no usable user reply, immediately ask the full text question in normal conversation (via `present --failure unavailable|error|timeout|cancelled|no-answer`). Async `accepted=true` is **delivery acknowledgement only**: await an actual user message; after a failed attempt, use text fallback. Do not advance dependent questions without actual user-confirmed answers. Capture extra user reasoning alongside any preset choice via `--supplement`, or custom text for Other via `--custom-answer`; store both with audit/handoff. Never claim success of an unavailable native tool.
+
+
+## v0.6.1 development · Conversation-first Canvas lifecycle
+
+After explicit Skill activation, start or resume the user's research in chat. No HTML is required. Read `references/canvas-lifecycle-v061.md`. After a confirmed, persisted scientific or interview change (including normal mode), run `python scripts/canvas_lifecycle.py PROJECT_ROOT status`. With no filesystem access, explain the possible next action and provide commands; do not claim execution or persistence.
+
+- If `preview.should_offer` is true, explain `why_now` and the node/edge summary in plain language. Offer generate now, later, never proactively ask, or preview only. Record an actual presented offer with `offer --structure FINGERPRINT` (from preview). Do not run offer on every chat turn. Preview is read-only. Do not interrupt a pending scientific confirmation with an unrelated canvas choice.
+- After the user's actual choice, use `decide defer --structure FINGERPRINT --confirm`, `decide never --confirm`, or `generate --confirm`. Do not infer consent from an offered option, an async acknowledgement, or an actor flag. Explicit manual generation remains available regardless of preference. A separate explicit choice enables `decide on-change --confirm`; default is manual. `decide manual --confirm` disables automatic updates.
+- On committed changes, use `checkpoint` to apply the approved synchronous update policy (the update_project CLI already does this unless --no-dashboard). Check the returned freshness. On manual policy, report stale if relevant; offer refresh on request. Explicit `refresh --confirm` retries failure. A fresh no-op does not mean a new build occurred. Report actual output path, revision and counts, and tell the user to reload the browser. Do not claim browser refresh or background updates.
+- On independent sessions reload this Skill and the same root; read lifecycle status and interview status/next/handoff. Preserve Other/supplement, confirmed exits and all terminal-only scientific approvals. Do not restart completed Grilling. Lifecycle metadata never changes research truth.
