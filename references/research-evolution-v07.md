@@ -20,3 +20,58 @@ Conversation remains the primary interaction. The canvas is a derived, permissio
 ## Compatibility
 
 The first three implementation slices use additive project-local files under research/evolution, without changing the canonical schema. Supported projects retain their existing IDs; old schema projects need the existing explicit migration before mutations. Checkpoints and drafts are potentially sensitive research content: do not publish them, and include them in appropriate project backups. Missing optional sidecars must not activate any workflow. Corrupt/foreign records fail closed. No automatic merge, release or tag.
+
+## Implemented evolution commands (#95–98, pending CI)
+
+Use `research_evolution.py ROOT preview --request-json JSON`, then show the
+actual returned request, anchors, affected records, shared references and
+branch constraints to the user. Only after explicit approval of that exact
+preview, run `research_evolution.py ROOT apply --request-json JSON
+--approval-digest DIGEST --confirm`. The digest binds canonical state,
+request and recorded parent versions; it is an optimistic concurrency guard,
+not authentication. The same preview is invalid after any canonical write.
+
+Modes:
+- revise: create a new unverified ResearchQuestion/Hypothesis/Idea/Method/
+  ExperimentPath. Mark affected current scientific records for review without
+  overwriting old descriptions or raw observations.
+- fallback: derive a new candidate from an explicit checkpoint and preserve
+  later work. The parent must still be active; archived work uses revival review.
+- fork: create a new ResearchBranch from one pinned branch. Explicit goal,
+  stop conditions and eligible unchanged shared resource IDs are required.
+- cherry-pick: first complete the existing user-approved component revival
+  review; then use a separate approved evolution preview with matching new
+  conditions. Preserve the original archive tombstone; do not reactivate it.
+- recombine: create a new ResearchBranch with two or more active parents.
+  Compare recorded goals and stop conditions; select shared references
+  explicitly. No inherited scientific result, approval or execution permission.
+
+Example request (IDs are illustrative, never invent real IDs):
+
+```json
+{
+  "mode": "fork",
+  "parents": ["BR-0001"],
+  "title": "Alternative candidate",
+  "description": "New assumption to test",
+  "reason": "Compare under independent conditions",
+  "goal": "Test generalization",
+  "stop_conditions": ["Stop if no improvement"],
+  "shared_ids": []
+}
+```
+
+`compare --route BR-0001 --route BR-0002` returns recorded branch goals,
+stop conditions and shared/exclusive members. It does not rank scientific
+merit or automatically infer evidence transfer. Multi-parent provenance is
+recorded as derived-from edges and version anchors in canonical events.
+
+Core question replacement is explicit: use revise with
+`replace_project_question: true` and a current ResearchQuestion entity whose
+title matches the project question. The engine conservatively flags current
+planning/claim records for review even when a dependency was not recorded.
+Raw results, existing experiment runs and shared resources are not rewritten.
+Existing legacy `set-project` remains available; use the evolution workflow
+for scoped scientific revision. Full UI focus, conversational integration,
+selective reuse within a target route and long-cycle testing remain follow-up
+work.
