@@ -38,5 +38,8 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description="Generate offline unified Research Node Editor")
     p.add_argument("root")
     args=p.parse_args()
-    try: print(build_unified(args.root))
+    try:
+        from build_dashboard import build
+        build(args.root, require_unified=True)
+        print(paths(args.root)["root"] / "research" / "canvas" / "unified.html")
     except (ResearchError,ValueError,OSError) as exc: p.error(str(exc))
