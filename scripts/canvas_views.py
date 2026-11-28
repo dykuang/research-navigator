@@ -153,6 +153,9 @@ def main():
                 raise ResearchError("Layout file too large")
             layout=json.loads(path.read_text(encoding="utf-8"))
             result=save_layout(args.root,layout,name=args.name)
+        if args.command != "list":
+            from canvas_lifecycle import report_after_mutation
+            report_after_mutation(args.root)
         print(json.dumps(result,indent=2,ensure_ascii=False))
     except (ResearchError,ValueError,OSError,KeyError) as exc:
         p.error(str(exc))
