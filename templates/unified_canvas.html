@@ -91,6 +91,20 @@ button:disabled{opacity:.5;cursor:default}
     background:#edf6f8;text-align:left;font-weight:700}
   #sessionInspector,#semanticEditor{margin-top:16px;border-top:1px solid #dbe4ed;padding-top:14px}
 }
+
+#stageOverview{position:absolute;inset:12px 12px 12px 12px;z-index:4;background:#f8fafc;overflow:auto;border:1px solid #dbe4ed;border-radius:12px;padding:22px}
+#stageOverview[hidden]{display:none}
+#stageOverview h2{font-size:22px;margin:0 0 6px;color:#163449}
+#stageOverview p{line-height:1.6;color:#51677c}
+#stageCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px;margin:20px 0}
+.stage-card{text-align:left;min-height:115px;border:1px solid #cbd8e4;border-left:5px solid #16858a;border-radius:10px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:6px}
+.stage-card strong{font-size:15px;color:#163449}
+.stage-card span{font-size:12px;color:#52677c}
+.stage-card:hover,.stage-card:focus-visible{border-color:#16858a}
+#stageNav{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+#stageNav button[aria-pressed="true"]{background:#dcefee;border-color:#16858a;color:#164b52}
+.edge-label{paint-order:stroke;stroke:#f4f7fb;stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+#edgeLegend{font-size:11px;line-height:1.6;color:#52677c}
 </style></head>
 <body>
 <script type="application/json" id="rn-graph">__RN_GRAPH_JSON__</script>
@@ -100,7 +114,7 @@ button:disabled{opacity:.5;cursor:default}
 <aside><div>
 <h2>研究探索</h2>
 <label for="view">视图</label><select id="view">
-<option value="all">探索 · All</option><option value="evidence">证据 · Evidence</option>
+<option value="stages">阶段总览 · Overview</option><option value="all">全部节点 · All</option><option value="evidence">证据 · Evidence</option>
 <option value="routes">研究路线 · Routes</option><option value="outputs">成果 · Outputs</option>
 <option value="reasoning">科学推理 · Reasoning</option>
 <option value="interview">访谈 · Grilling</option>
@@ -108,6 +122,7 @@ button:disabled{opacity:.5;cursor:default}
 <option value="sessions">会话上下文 · Sessions</option>
 <option value="focus">当前焦点 · Focus</option><option value="lineage">路线谱系 · Lineage</option><option value="planning">当前规划 · Planning</option><option value="archive">归档探索 · Archive</option>
 </select>
+<div id="stageNav" aria-label="展开研究阶段"></div><p id="edgeLegend">实线：记录关系 · 蓝色虚线：依赖 · 紫色：派生 · 红色：矛盾 · 灰色点线：上下文</p>
 <label for="search">查找实体或 ID</label><input id="search" placeholder="输入关键词 / 节点 ID" type="search">
 <label for="module">研究模块</label><select id="module"><option value="">全部模块</option></select>
 <label for="lifecycle">生命周期</label><select id="lifecycle"><option value="">全部状态</option><option>active</option><option>parked</option><option>quarantined</option><option>retired</option><option>under-revival-review</option></select>
@@ -128,6 +143,7 @@ button:disabled{opacity:.5;cursor:default}
 </div><div><div class="warn info">离线画布只保存视图布局。连接本机 #6 Bridge 后可以提交科研变更提案，但不能从浏览器直接批准、恢复档案或确认科学真值。</div></div></aside>
 <section id="workspace" aria-label="无限研究画布，可按住空白处拖拽、滚轮缩放、使用键盘导航" tabindex="0">
 <div id="world"><svg id="edges" aria-hidden="true"></svg><div id="nodes"></div></div>
+<section id="stageOverview" aria-label="研究阶段总览"><h2>从当前研究阶段开始</h2><p>先查看阶段，再展开需要处理的节点。分组仅用于导航，不表示阶段已完成或存在科学因果关系。</p><div id="stageCards"></div><p>按需展开一个或多个阶段，或切换“全部节点”查看完整网络。搜索可跨阶段查找。</p></section>
 <div id="toolbar"><button id="zoomIn" aria-label="放大">＋</button><button id="zoomOut" aria-label="缩小">－</button><button id="fit" class="primary">适应画布</button><button id="focus">定位节点</button><button id="unselect">取消选择</button><button id="collapse" title="折叠/展开节点邻居">折叠邻居</button><button id="mobileInspectorToggle" aria-controls="inspector" aria-expanded="false">详情 / 提案</button></div>
 <svg id="minimap" viewBox="0 0 175 125" role="img" aria-label="节点概览迷你地图"></svg>
 <div id="hint">拖动空白处平移 · 滚轮缩放 · 从右侧输出端口拖到左侧输入端口建立待审批连线 · 拖动卡片只改布局</div>
@@ -201,15 +217,57 @@ if(location.protocol==="http:"&&location.pathname==="/unified"){
 }
 const safeText=s=>String(s==null?"":s);
 function clamp(v,a,b){return Math.min(b,Math.max(a,v))}
+// Stage order is a presentation classification, not a scientific dependency.
+const STAGES=[
+  {id:"topic",label:"01 研究问题与假设",hint:"问题、访谈确认、假设与初始思路"},
+  {id:"literature",label:"02 文献与研究基础",hint:"文献、基线、数据与研究材料"},
+  {id:"experiment",label:"03 方法与实验验证",hint:"方法、实验、运行与观察结果"},
+  {id:"pivot",label:"04 路线与科研决策",hint:"竞争路线、里程碑、修订与复审"},
+  {id:"synthesis",label:"05 贡献与科研交付",hint:"主张、证据、工件及输出"},
+  {id:"context",label:"06 会话与其他参考",hint:"会话记录及非科学上下文"},
+  {id:"archive",label:"归档与回收",hint:"失败、搁置及待回收记录，不属于当前主线"}
+];
+const expandedStages=new Set();
+const TYPE_ORDER=["ResearchQuestion","GrillingInterview","InterviewQuestion","InterviewAnswer","Idea","Hypothesis","PriorWork","Source","Baseline","DatasetOrMaterial","Method","ExperimentPath","Experiment","ExperimentRun","Result","ResearchBranch","Decision","DecisionTrace","Task","Milestone","MilestoneCriterion","Claim","EvidenceLink","Artifact","SessionRef"];
+function stageOf(n){
+  if(n.kind==="item"&&n.statuses?.lifecycle_status&&n.statuses.lifecycle_status!=="active")return "archive";
+  if(n.kind==="session-ref"||n.type==="SessionRef")return "context";
+  if(["GrillingInterview","InterviewQuestion","InterviewAnswer","ResearchQuestion","Hypothesis"].includes(n.type))return "topic";
+  if(["PriorWork","Source","Baseline","DatasetOrMaterial"].includes(n.type))return "literature";
+  if(["Method","ExperimentPath","Experiment","ExperimentRun","Result"].includes(n.type))return "experiment";
+  if(["ResearchBranch","Decision","DecisionTrace","Milestone","MilestoneCriterion"].includes(n.type))return "pivot";
+  if(["Claim","EvidenceLink","Artifact"].includes(n.type))return "synthesis";
+  return STAGES.some(s=>s.id===n.module)?n.module:"context";
+}
 function defaultPositions(){
-  const sorted=graph.nodes.slice().sort((a,b)=>a.id.localeCompare(b.id));
-  const groups=new Map(); sorted.forEach(n=>{const key=n.module||n.kind||"session";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(n)});
-  let group=0;const out={};
-  for(const batch of groups.values()){
-    batch.forEach((n,i)=>{out[n.id]={x:group*465+(i%2)*215,y:Math.floor(i/2)*142}});
-    group++;
-  }
+  const out={};
+  STAGES.forEach((stage,column)=>{
+    const rank=n=>{const i=TYPE_ORDER.indexOf(n.type);return i<0?999:i};
+    const rows=graph.nodes.filter(n=>stageOf(n)===stage.id)
+      .sort((a,b)=>rank(a)-rank(b)||safeText(a.created_at).localeCompare(safeText(b.created_at))||a.id.localeCompare(b.id));
+    rows.forEach((n,i)=>{out[n.id]={x:column*540+(i%2)*235,y:Math.floor(i/2)*150}});
+  });
   return out;
+}
+function renderStageControls(){
+  const active=$("view").value==="stages", searching=!!$("search").value.trim();
+  $("stageOverview").hidden=!(active&&!expandedStages.size&&!searching&&!$("module").value&&!$("lifecycle").value);
+  $("stageNav").hidden=!active;
+  const bar=$("stageNav"),cards=$("stageCards");
+  bar.replaceChildren();cards.replaceChildren();
+  for(const stage of STAGES){
+    const members=graph.nodes.filter(n=>stageOf(n)===stage.id);
+    if(!members.length)continue;
+    const count=members.filter(n=>n.actionable).length;
+    const toggle=()=>{if(expandedStages.has(stage.id))expandedStages.delete(stage.id);else expandedStages.add(stage.id);state.selected=null;fitAll();};
+    const chip=document.createElement("button");chip.type="button";chip.textContent=stage.label+" ("+members.length+")";chip.setAttribute("aria-pressed",String(expandedStages.has(stage.id)));chip.dataset.stage=stage.id;chip.onclick=toggle;bar.appendChild(chip);
+    const card=document.createElement("button");card.className="stage-card";card.type="button";card.dataset.expandStage=stage.id;
+    const title=document.createElement("strong");title.textContent=stage.label;card.appendChild(title);
+    for(const text of [stage.hint,members.length+" 条记录 · "+count+" 项可规划"]){const span=document.createElement("span");span.textContent=text;card.appendChild(span)}
+    card.onclick=toggle;cards.appendChild(card);
+  }
+  if(!cards.childElementCount){const p=document.createElement("p");p.textContent="尚无研究节点。先通过自然对话建立研究问题。";cards.appendChild(p)}
+  if(expandedStages.size){const b=document.createElement("button");b.type="button";b.textContent="折叠全部阶段";b.id="collapseStages";b.onclick=()=>{expandedStages.clear();state.selected=null;fitAll()};bar.appendChild(b)}
 }
 function validLayout(input){
   if(!input||input.schema_version!=="canvas-layout-v1"||input.project_id!==graph.project_id)throw Error("布局项目 ID 或版本不匹配");
@@ -319,6 +377,7 @@ function visibleNodes(){
   }
   let ids=graph.nodes.filter(n=>{
     const status=n.statuses||{};
+    if(view==="stages"&&!needle&&!module&&!life&&!expandedStages.has(stageOf(n)))return false;
     if(TYPES[view]&&!TYPES[view].has(n.type))return false;
     if(view==="planning"&&!n.actionable)return false;
     if(view==="focus"&&(routes.length?!focusIds.has(n.id):!n.actionable))return false;
@@ -347,6 +406,7 @@ function nodeColor(n){
 }
 function makeSvg(tag,attrs){const el=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,String(v)));return el}
 function render(){
+  renderStageControls();
   renderEvolutionSummary();
   const visible=visibleNodes();world.style.transform="translate("+state.camera.x+"px,"+state.camera.y+"px) scale("+state.camera.z+")";
   cards.replaceChildren();svg.replaceChildren();
@@ -377,14 +437,20 @@ function render(){
   for(const e of allEdges){
     if(!active.has(e.from)||!active.has(e.to))continue;
     const from=state.positions[e.from],to=state.positions[e.to];if(!from||!to)continue;
-    const x1=from.x+WIDTH,y1=from.y+HEIGHT/2,x2=to.x,y2=to.y+HEIGHT/2;
-    const bend=Math.max(55,Math.abs(x2-x1)*0.42);
+    const forward=to.x>=from.x;
+    const x1=from.x+(forward?WIDTH:0),y1=from.y+HEIGHT/2,x2=to.x+(forward?0:WIDTH),y2=to.y+HEIGHT/2;
+    const bend=Math.max(55,Math.abs(x2-x1)*0.42)*(forward?1:-1);
+    const selected=state.selected===e.from||state.selected===e.to;
+    const color=e.type==="contradicts"?"#c03852":e.provenance?.context_only?"#8795a4":["derived-from","revives"].includes(e.type)?"#8554ae":e.type==="depends-on"?"#326da5":"#397f80";
     const path=makeSvg("path",{d:"M "+x1+" "+y1+" C "+(x1+bend)+" "+y1+" "+(x2-bend)+" "+y2+" "+x2+" "+y2,
-      fill:"none",stroke:e.type==="contradicts"?"#c66a80":e.provenance?.context_only?"#4b91ba":"#98aabd",
-      "stroke-width":e.provenance?.context_only?2.7:1.7,
-      "stroke-dasharray":e.type==="depends-on"?"5 4":e.provenance?.context_only?"4 4":"none",
+      fill:"none",stroke:color,
+      "stroke-width":selected?4:2.6,opacity:state.selected&&!selected?0.35:1,
+      "stroke-dasharray":e.type==="depends-on"?"7 4":e.provenance?.context_only?"2 5":"none",
       "marker-end":"url(#rnArrow)"});
+    path.setAttribute("data-relation",e.type);
+    const tooltip=makeSvg("title",{});tooltip.textContent=byId.get(e.from).label+" — "+e.type+" → "+byId.get(e.to).label;path.appendChild(tooltip);
     svg.appendChild(path);
+    if(selected||visible.length<=12){const label=makeSvg("text",{x:(x1+x2)/2,y:(y1+y2)/2-5,fill:color,"font-size":11,"text-anchor":"middle",class:"edge-label"});label.textContent=e.type;svg.appendChild(label);}
   }
   for(const id of visible){
     const n=byId.get(id),p=state.positions[id];if(!p)continue;
@@ -565,7 +631,7 @@ function nodeKey(ev,id){
   }else if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();selectNode(id)}
 }
 viewport.addEventListener("pointerdown",ev=>{
-  if(ev.button!==0||ev.target.closest(".node")||ev.target.closest("#toolbar")||ev.target.closest("#minimap"))return;
+  if(ev.button!==0||ev.target.closest(".node")||ev.target.closest("#toolbar")||ev.target.closest("#minimap")||ev.target.closest("#stageOverview"))return;
   state.drag={kind:"pan",startX:ev.clientX,startY:ev.clientY,
     ox:state.camera.x,oy:state.camera.y};
   viewport.setPointerCapture(ev.pointerId);viewport.classList.add("dragging");
