@@ -255,6 +255,9 @@ function renderStageControls(){
   $("stageOverview").hidden=!(active&&!expandedStages.size&&!searching&&!$("module").value&&!$("lifecycle").value);
   $("stageNav").hidden=!active;
   const bar=$("stageNav"),cards=$("stageCards");
+  const signature=JSON.stringify([graph.project_id,graph.nodes.map(n=>[n.id,stageOf(n),n.actionable]),[...expandedStages].sort()]);
+  if(bar.dataset.signature===signature)return;
+  bar.dataset.signature=signature;
   bar.replaceChildren();cards.replaceChildren();
   for(const stage of STAGES){
     const members=graph.nodes.filter(n=>stageOf(n)===stage.id);
@@ -669,6 +672,7 @@ function zoomAt(factor,px,py){
   state.camera.z=newZ;render();
 }
 viewport.addEventListener("wheel",ev=>{
+  if(ev.target.closest("#stageOverview"))return;
   ev.preventDefault();const r=viewport.getBoundingClientRect();
   zoomAt(Math.exp(-ev.deltaY*.0012),ev.clientX-r.left,ev.clientY-r.top);
 },{passive:false});
