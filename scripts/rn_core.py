@@ -374,6 +374,36 @@ def revive(root, ident, title, reason, approval_note, new_conditions, actor="use
         write(root,s,[{"action":"revival-candidate-created","actor":actor,"item_id":candidate["id"],"reason":reason,"approval":approval_note,"before":{"parent_id":ident,"parent_lifecycle":"under-revival-review"},"after":{"candidate_id":candidate["id"],"parent_lifecycle":previous,"new_conditions":new_conditions},"proposal_id":proposal_id}],expected_revision=expected_revision)
         return candidate
 
+# A change of research question is a change in scientific scope, not just
+# a UI label. Keep shared resources and actual observations intact.
+SCOPE_REVIEW_TYPES = {"ResearchQuestion", "Hypothesis", "Idea", "Method",
+                      "ExperimentPath", "Experiment", "ResearchBranch", "Claim",
+                      "Milestone", "Task", "Decision"}
+
+
+def scope_review_candidates(state):
+    """Conservative scope review even when recorded dependencies are incomplete."""
+    return sorted(i["id"] for i in state["items"]
+                  if i["type"] in SCOPE_REVIEW_TYPES
+                  and i["lifecycle_status"] == "active")
+
+
+def mark_scope_review(state, ids, actor, reason):
+    """Caller owns the transaction; preserve stronger existing impact states."""
+    events = []
+    for ident in sorted(set(ids)):
+        obj = item_by_id(state, ident)
+        if obj["lifecycle_status"] != "active" or obj["impact_status"] != "current":
+            continue
+        obj["impact_status"] = "needs-review"
+        obj["revision"] += 1
+        obj["updated_at"] = now()
+        events.append({"action": "impact-propagated", "actor": actor, "item_id": ident,
+                       "reason": reason, "before": {"impact_status": "current"},
+                       "after": {"impact_status": "needs-review"}})
+    return events
+
+
 def set_project(root, focus_module=None, research_question=None, next_decision=None, actor="user", reason=""):
     require(actor,ACTORS,"actor")
     if focus_module is not None:require(focus_module,MODULES,"focus_module")
@@ -384,7 +414,11 @@ def set_project(root, focus_module=None, research_question=None, next_decision=N
                 if k=="research_question" and actor not in ("user","mentor"):raise ResearchError("修改核心研究问题需用户/导师同意")
                 before[k]=s["project"].get(k);s["project"][k]=v;after[k]=v
         if not after:return s["project"]
-        write(root,s,[{"action":"project-updated","actor":actor,"reason":reason or "explicit project metadata edit","before":before,"after":after}]);return s["project"]
+        events=[{"action":"project-updated","actor":actor,"reason":reason or "explicit project metadata edit","before":before,"after":after}]
+        if "research_question" in after:
+            events += mark_scope_review(s, scope_review_candidates(s), actor,
+                                       "Research question changed; scope requires review")
+        write(root,s,events);return s["project"]
 
 def query(state, mode, user_authorized=False):
     modes=("planning","task-generation","recommendation","risk-check","novelty-check","failure-avoidance","archive-exploration","creative-recombination","revival-review","synthesis")
