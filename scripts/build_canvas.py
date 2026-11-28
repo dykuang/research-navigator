@@ -20,7 +20,7 @@ def embedded_json(value):
             .replace("\u2029","\\u2029"))
 
 
-def build_canvas(root):
+def build_canvas(root, *, require_unified=False):
     project_root=paths(root)["root"]
     state=load(root)
     graph=project_graph(state,view="all",limit=None)
@@ -50,6 +50,8 @@ def build_canvas(root):
     try:
         build_unified(root)
     except (ResearchError, ValueError):
+        if require_unified:
+            raise
         html=html.replace('<a href="../dashboard/index.html">返回经典工作台</a>',
                           '<span>统一节点画布的数据校验失败；经典画布仍可使用</span> · '
                           '<a href="../dashboard/index.html">返回经典工作台</a>')
