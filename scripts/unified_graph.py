@@ -239,7 +239,12 @@ def unified_graph(root, *, include_context=True):
     if len({e["id"] for e in edges}) != len(edges):
         raise ResearchError("Duplicate unified graph edges")
     from research_workspace import summary as evolution_summary
+    from research_brief import projection
+    from canvas_opportunity import digest
+    brief=projection(root,state)
     base.update({
+        "brief":{"digest":digest(brief),"revision":brief.get("revision"),"sections":len(brief["sections"]),
+                 "pending_review":len(brief["pending_review"])},
         "evolution": evolution_summary(root, state),
         "schema_version": SCHEMA,
         "nodes": sorted(nodes.values(), key=lambda n: n["id"]),
