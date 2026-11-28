@@ -291,7 +291,51 @@ def check_evolution_workspace():
     assert not Path(folder).exists()
     print("PASS: evolution workspace focus, compare, lineage, checkpoint history, privacy and cleanup")
 
+def check_blueprint_lite():
+    from blueprint import build, output_path
+    with tempfile.TemporaryDirectory(prefix="rn-lite-browser-") as folder:
+        root=Path(folder)
+        init_project(root,"SYNTHETIC Lite","Toy research question")
+        start(root,topic="Toy design")
+        add_questions(root,[question()])
+        answer(root,"Q-0001",choice_id="other",custom_answer="Private synthetic confirmed content",
+               supplement="Scope only")
+        before=load(root)
+        interview=read(root)
+        build(root,confirmed=True)
+        with sync_playwright() as playwright:
+            browser=playwright.chromium.launch(headless=True)
+            try:
+                page=browser.new_page(viewport={"width":390,"height":844})
+                errors=[]
+                requests=[]
+                page.on("pageerror",lambda e:errors.append(str(e)))
+                page.on("request",lambda req:requests.append(req.url))
+                page.goto(output_path(root).as_uri())
+                expect(page.locator("h1")).to_have_text("SYNTHETIC Lite")
+                expect(page.locator("details[open]")).to_have_count(0)
+                expect(page.get_by_text("Private synthetic confirmed content",exact=True)).to_be_hidden()
+                page.locator("#module-answers > summary").click()
+                expect(page.locator("#module-answers")).to_have_attribute("open","")
+                expect(page.get_by_text("Private synthetic confirmed content",exact=True)).to_be_hidden()
+                page.locator("#module-answers .question > summary").click()
+                expect(page.get_by_text("Private synthetic confirmed content",exact=True)).to_be_visible()
+                page.locator("#module-plan > summary").click()
+                expect(page.locator("#module-plan")).to_have_attribute("open","")
+                page.locator("#module-answers > summary").click()
+                expect(page.get_by_text("Private synthetic confirmed content",exact=True)).to_be_hidden()
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                assert not any(url.startswith(("http:","https:")) for url in requests),requests
+                assert not errors,errors
+                assert load(root)==before and read(root)==interview
+                assert not (root/"research/canvas").exists()
+            finally:
+                browser.close()
+    assert not Path(folder).exists()
+    print("PASS: Blueprint Lite overview, nested disclosure, mobile, no external requests or science writes")
+
 if __name__=="__main__":
     main()
     check_offline_lifecycle()
     check_evolution_workspace()
+    check_blueprint_lite()
