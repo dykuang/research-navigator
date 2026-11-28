@@ -89,7 +89,8 @@ function renderBrief(){
   if(doc.confirmed_answers?.length){add(box,"h3","尚未整理进章节的已确认信息");lines.push("## 尚未整理进章节的已确认信息","");for(const row of doc.confirmed_answers){add(box,"h4",row.question);const text=row.answer+(row.supplement?"（补充："+row.supplement+"）":"");add(box,"p",text);add(box,"small",row.ref.question_id+" · "+row.confirmed_by);lines.push("- "+row.question+"："+text);}}
   if(!doc.sections?.length&&!doc.confirmed_answers?.length)add(box,"p","暂无已确认章节。继续自然对话或 Grilling，确认的信息将出现在这里。");
   for(const row of doc.pending_review||[])add(pending,"p",row.label+"："+row.reason);
-  if(!doc.pending_review?.length)add(pending,"p","暂无待复核章节。");
+  for(const row of doc.pending_answers||[])add(pending,"p",row.ref.question_id+"："+row.reason);
+  if(!doc.pending_review?.length&&!doc.pending_answers?.length)add(pending,"p","暂无待复核章节或回答。");
   el("copyBrief").onclick=async()=>{const text=lines.join("\n");try{await navigator.clipboard.writeText(text);toast("已复制当前科研主线")}catch{const a=document.createElement("textarea");a.value=text;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();toast("已复制当前科研主线")}};
 }
 function navigate(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('hidden',x.id!==('view-'+v)));document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x.dataset.view===v));el('crumb').textContent={overview:'总览',brief:'当前科研主线',items:'研究实体',archive:'想法冷藏库',graph:'依赖图',history:'决策历史'}[v]||v;if(v==='graph')renderGraph();if(v==='brief')renderBrief();window.scrollTo(0,0)}
