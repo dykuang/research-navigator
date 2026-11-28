@@ -138,5 +138,114 @@ class EvolutionFoundationTests(unittest.TestCase):
             read(self.root, cp["id"])
 
 
+    def request(self, mode, parents, **extra):
+        return {"mode": mode, "parents": parents, "title": "Synthetic new candidate",
+                "description": "Candidate, not verified", "reason": "Researcher considered alternatives",
+                **extra}
+
+    def execute(self, spec):
+        from research_evolution import preview, apply
+        plan = preview(self.root, spec)
+        before = load(self.root)
+        self.assertTrue(plan["read_only"])
+        self.assertEqual(load(self.root), before)
+        self.assertFalse(plan["execution_approved"])
+        with self.assertRaises(ResearchError):
+            apply(self.root, spec, approval_digest=plan["approval_digest"])
+        result = apply(self.root, spec, approval_digest=plan["approval_digest"], confirmed=True)
+        self.assertEqual(result["candidate"]["epistemic_status"], "hypothesis")
+        self.assertEqual(result["candidate"]["review_status"], "needs-user-confirmation")
+        self.assertEqual(result["candidate"]["evidence_refs"], [])
+        self.assertEqual(result["candidate"]["outcome"], "unknown")
+        return result
+
+    def test_revision_core_question_marks_scope_without_overwriting_history(self):
+        question = add_item(self.root, kind="ResearchQuestion",
+                            title="Does method improve transfer?", module="topic")
+        hypothesis = add_item(self.root, kind="Hypothesis", title="Old hypothesis", module="topic")
+        baseline = add_item(self.root, kind="Baseline", title="Shared control", module="literature")
+        add_relation(self.root, hypothesis["id"], question["id"], "depends-on")
+        cp = create(self.root, "Original scope", confirmed=True)
+        result = self.execute(self.request("revise", [question["id"]],
+            title="Does method improve robust transfer?", replace_project_question=True))
+        state = load(self.root)
+        by = {i["id"]: i for i in state["items"]}
+        self.assertEqual(state["project"]["research_question"], "Does method improve robust transfer?")
+        self.assertEqual(by[question["id"]]["title"], question["title"])
+        self.assertEqual(by[hypothesis["id"]]["impact_status"], "needs-review")
+        self.assertEqual(by[baseline["id"]], baseline)
+        self.assertEqual(result["candidate"]["derived_from"], question["id"])
+        self.assertEqual(read(self.root, cp["id"])["payload"]["snapshot"]["state"]["project"]["research_question"],
+                         question["title"])
+
+    def test_fallback_and_stale_approval_do_not_erase_later_work(self):
+        from research_evolution import preview as evolution_preview, apply
+        hyp = add_item(self.root, kind="Hypothesis", title="Toy original", module="topic")
+        cp = create(self.root, "Before failure", confirmed=True)
+        spec = self.request("fallback", [hyp["id"]], checkpoint=cp["id"])
+        plan = evolution_preview(self.root, spec)
+        later = add_item(self.root, kind="Idea", title="Later work", module="topic")
+        with self.assertRaises(ResearchError):
+            apply(self.root, spec, approval_digest=plan["approval_digest"], confirmed=True)
+        out = self.execute(spec)
+        self.assertEqual(out["anchors"][0]["checkpoint"], cp["id"])
+        self.assertTrue(any(i["id"] == later["id"] for i in load(self.root)["items"]))
+        with self.assertRaises(ResearchError):
+            apply(self.root, spec, approval_digest=plan["approval_digest"], confirmed=True)
+
+    def test_fork_compare_and_recombine_explicit_shared_resources(self):
+        from research_evolution import compare_routes, preview as evolution_preview
+        a = create_branch(self.root, "A", "Test A", ["Stop A"])
+        b = create_branch(self.root, "B", "Test B", ["Stop B"])
+        shared = add_item(self.root, kind="Baseline", title="Shared control", module="literature")
+        idea = add_item(self.root, kind="Idea", title="Unverified A idea", module="topic")
+        for parent in (a, b):
+            add_relation(self.root, shared["id"], parent["id"], "member-of")
+        add_relation(self.root, idea["id"], a["id"], "member-of")
+        cp = create(self.root, "Routes A/B", confirmed=True)
+        spec = self.request("fork", [a["id"]], checkpoint=cp["id"], goal="New route",
+                            stop_conditions=["Stop if no gain"], shared_ids=[shared["id"]])
+        fork = self.execute(spec)["candidate"]
+        comparison = compare_routes(self.root, [a["id"], fork["id"]])
+        self.assertEqual(comparison["shared_members"], [shared["id"]])
+        self.assertNotIn(idea["id"], [r["from"] for r in load(self.root)["relations"]
+                                     if r["to"] == fork["id"] and r["type"] == "member-of"])
+        with self.assertRaises(ResearchError):
+            evolution_preview(self.root, {**spec, "shared_ids": [idea["id"]]})
+        merged = self.execute(self.request("recombine", [a["id"], b["id"]],
+            goal="Synthesize A and B", stop_conditions=["No improvement"],
+            shared_ids=[shared["id"]]))["candidate"]
+        state = load(self.root)
+        parents = {r["to"] for r in state["relations"] if r["from"] == merged["id"]
+                   and r["type"] == "derived-from"}
+        self.assertEqual(parents, {a["id"], b["id"]})
+        self.assertEqual(next(i for i in state["items"] if i["id"] == shared["id"]), shared)
+
+    def test_cherry_pick_requires_two_separate_review_steps(self):
+        from research_evolution import preview as evolution_preview
+        item = add_item(self.root, kind="Method", title="Toy old module", module="topic")
+        change_status(self.root, item["id"], "lifecycle_status", "parked", "Toy failure",
+                      actor="user", failure_scope="Original toy split", revival_triggers="New test")
+        spec = self.request("cherry-pick", [item["id"]], new_conditions="New independent test")
+        with self.assertRaises(ResearchError):
+            evolution_preview(self.root, spec)
+        old = next(i for i in load(self.root)["items"] if i["id"] == item["id"])
+        change_status(self.root, item["id"], "lifecycle_status", "under-revival-review",
+                      "Review component", actor="user", revival_question="Reusable part?",
+                      new_conditions=spec["new_conditions"])
+        with self.assertRaises(ResearchError):
+            evolution_preview(self.root, {**spec, "new_conditions": "Unapproved conditions"})
+        result = self.execute(spec)
+        state = load(self.root)
+        current = next(i for i in state["items"] if i["id"] == item["id"])
+        self.assertEqual(current["lifecycle_status"], "parked")
+        self.assertEqual(current["archive"], old["archive"])
+        self.assertTrue(any(r["type"] == "revives" and r["from"] == result["candidate"]["id"]
+                            and r["to"] == item["id"] for r in state["relations"]))
+        with self.assertRaises(ResearchError):
+            evolution_preview(self.root, spec)
+
+
+
 if __name__ == "__main__":
     unittest.main()
