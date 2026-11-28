@@ -156,3 +156,13 @@ The development branch adds a read-only DSH question adapter, opt-in two-skill i
 - v0.5 Multi-Harness 代码已整合到**v0.6 开发分支**供兼容测试；v0.5 PR #66 尚未合并 main，不能据此宣布 v0.5 正式发布。
 
 详见 references/unified-canvas-v06.md 和 docs/roadmap/v0.6.md。本版本尚未合并/发布；实际 Codex/DeepSeek 桌面客户端交互仍需真实环境验收。
+
+
+## v0.6.1 development · Conversation-first Canvas lifecycle
+
+After explicit Skill activation, start or resume the user's research in chat. No HTML is required. Read `references/canvas-lifecycle-v061.md`. After a confirmed, persisted scientific or interview change (including normal mode), run `python scripts/canvas_lifecycle.py PROJECT_ROOT status`. With no filesystem access, explain the possible next action and provide commands; do not claim execution or persistence.
+
+- If `preview.should_offer` is true, explain `why_now` and the node/edge summary in plain language. Offer generate now, later, never proactively ask, or preview only. Record an actual presented offer with `offer --structure FINGERPRINT` (from preview). Do not run offer on every chat turn. Preview is read-only. Do not interrupt a pending scientific confirmation with an unrelated canvas choice.
+- After the user's actual choice, use `decide defer --structure FINGERPRINT --confirm`, `decide never --confirm`, or `generate --confirm`. Do not infer consent from an offered option, an async acknowledgement, or an actor flag. Explicit manual generation remains available regardless of preference. A separate explicit choice enables `decide on-change --confirm`; default is manual. `decide manual --confirm` disables automatic updates.
+- On committed changes, use `checkpoint` to apply the approved synchronous update policy (the update_project CLI already does this unless --no-dashboard). Check the returned freshness. On manual policy, report stale if relevant; offer refresh on request. Explicit `refresh --confirm` retries failure. A fresh no-op does not mean a new build occurred. Report actual output path, revision and counts, and tell the user to reload the browser. Do not claim browser refresh or background updates.
+- On independent sessions reload this Skill and the same root; read lifecycle status and interview status/next/handoff. Preserve Other/supplement, confirmed exits and all terminal-only scientific approvals. Do not restart completed Grilling. Lifecycle metadata never changes research truth.
