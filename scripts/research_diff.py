@@ -15,7 +15,7 @@ IGNORED = {"revision", "updated_at", "created_at"}
 
 def fields(before, after):
     return {k: {"before": before.get(k), "after": after.get(k)}
-            for k in sorted(set(before) | set(after)) - IGNORED
+            for k in sorted((set(before) | set(after)) - IGNORED)
             if before.get(k) != after.get(k)}
 
 
