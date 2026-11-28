@@ -23,7 +23,9 @@ def build_unified(root):
              " | interview revision " + str(graph["interview"]["revision"]) +
              " | context revision " + str(graph["context_revision"]) +
              " | regenerate and reload manually; current freshness is unknown offline.")
-    src = src.replace("<body>", "<body><aside id=\"rn-snapshot-provenance\" style=\"padding:6px 12px;font-size:12px;position:relative;z-index:1\">" + html.escape(stamp) + "</aside>", 1)
+    if "<aside><div>" not in src:
+        raise ResearchError("unified canvas provenance insertion point missing")
+    src = src.replace("<aside><div>", '<aside><div><p id="rn-snapshot-provenance" class="info">' + html.escape(stamp) + '</p>', 1)
     # Split the original template once; never replace placeholders inside injected JSON.
     import re
     payloads = {"__RN_GRAPH_JSON__": embedded_json(graph), "__RN_VIEWS_JSON__": embedded_json(views)}
