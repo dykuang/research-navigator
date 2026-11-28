@@ -18,6 +18,7 @@ SECTIONS = {
     "hypotheses": "核心假设与研究范围",
     "method": "方法与研究设计",
     "validation": "验证协议与有效证据",
+    "plan": "执行计划与里程碑",
     "contributions": "当前贡献与主要结论",
     "limitations": "局限与未解决问题",
 }
