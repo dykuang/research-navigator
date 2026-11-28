@@ -72,6 +72,10 @@ title matches the project question. The engine conservatively flags current
 planning/claim records for review even when a dependency was not recorded.
 Raw results, existing experiment runs and shared resources are not rewritten.
 Existing legacy `set-project` remains available; use the evolution workflow
-for scoped scientific revision. Full UI focus, conversational integration,
-selective reuse within a target route and long-cycle testing remain follow-up
-work.
+for scoped scientific revision. The CLI supports optional target_route for cherry-pick; the selected route must be active/current/non-rejected and is included in the approval preview. The original archive stays intact.
+
+## Workspace and user journey (#99–101)
+
+`research_workspace.py ROOT status` returns persisted focus revision, active focus, draft count, checkpoint summaries and canonical lineage events. Use `focus --route ID --expected-revision N --confirm` or `focus --clear --expected-revision N --confirm` to change presentation-only focus. Stale selections fail; archived focus is not silently replaced. Canvas Focus/Lineage and compare selectors do not persist changes or authorize science. The graph includes checkpoint labels and IDs, lineage references and draft counts, never unpromoted draft text or full checkpoint snapshots. The full historical snapshot remains accessible only by explicit checkpoint show --full. Existing authorized canvas update policy covers CLI changes to these metadata; manual mode requires regeneration and reload.
+
+The unified Canvas shows the latest 20 checkpoints and lineage events, direct branch members, shared member counts and recorded next actions. The CLI returns the full recorded history. Comparison is structural, not a scientific ranking or conflict detector. Missing/corrupt optional presentation metadata produces a warning without blocking canonical work. The Agent protocol is in SKILL.md. The 42-step synthetic journey tests long-cycle state semantics, not actual human usage or an installed Harness. Real-client UAT remains separate.
