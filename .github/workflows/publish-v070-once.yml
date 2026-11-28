@@ -1,0 +1,87 @@
+name: Publish v0.7.0 once (owner authorized)
+on:
+  push:
+    branches: [release/v0.7.0-publish]
+    paths: [.github/workflows/publish-v070-once.yml]
+permissions:
+  contents: write
+  actions: read
+  pull-requests: read
+jobs:
+  publish:
+    if: github.repository == 'dykuang/research-navigator' && github.ref == 'refs/heads/release/v0.7.0-publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_REPO: dykuang/research-navigator
+      TARGET: d41c095d0d6f9cdd5b870fba47a138b0f8a640f5
+      TESTED: f81894266c389c6769ad621555144aa9dbe76f9d
+    steps:
+      - name: Verify exact accepted source and publish fixed release
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          repo = os.environ["RELEASE_REPO"]
+          target = os.environ["TARGET"]
+          tested = os.environ["TESTED"]
+          tag = "v0.7.0"
+          def api(path, method="GET", body=None, missing_ok=False):
+              request = urllib.request.Request(
+                  "https://api.github.com/repos/" + repo + path,
+                  data=json.dumps(body).encode() if body is not None else None,
+                  headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                           "Accept": "application/vnd.github+json",
+                           "X-GitHub-Api-Version": "2022-11-28",
+                           "Content-Type": "application/json",
+                           "User-Agent": "research-navigator-release"},
+                  method=method)
+              try:
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as e:
+                  if missing_ok and e.code == 404:
+                      return None
+                  raise
+          pr = api("/pulls/102")
+          assert pr["merged"] and pr["merge_commit_sha"] == target and pr["head"]["sha"] == tested
+          assert api("/git/commits/" + target)["tree"]["sha"] == api("/git/commits/" + tested)["tree"]["sha"]
+          assert api("/git/ref/tags/v0.6.1")["object"]["sha"] == "a5177ad142146399f9ada56e863a97ceb7c17503"
+          for run_id, sha in [(46148089543,tested),(46148089614,tested),(46148089542,tested),(46148089538,tested),(46148089581,tested),(46148089699,tested),(46149884939,target),(46149884921,target)]:
+              run = api("/actions/runs/" + str(run_id))
+              assert run["head_sha"] == sha and run["status"] == "completed" and run["conclusion"] == "success", run_id
+          existing = api("/git/ref/tags/" + tag, missing_ok=True)
+          if existing:
+              assert existing["object"]["type"] == "commit" and existing["object"]["sha"] == target, "Refusing to move existing tag"
+          else:
+              api("/git/refs", "POST", {"ref":"refs/tags/" + tag,"sha":target})
+          body = """## Reversible Research & Branch Evolution
+
+          Research Navigator now supports reversible exploration with explicit review boundaries, while preserving scientific evidence, experiment history, shared resources and archive records.
+
+          ### What's new
+          - Private Scratchpad and content-addressed Research Checkpoints.
+          - Semantic Diff and impact previews; versioned revisions and historical fallback.
+          - Research branch Fork, Compare, selective component revival (Cherry-pick), and multi-branch Recombination.
+          - Persistent presentation-only Focus, read-only Canvas Focus/Compare/Lineage, checkpoint history and draft privacy.
+          - Conversational Agent protocol, onboarding and cross-session handoff.
+          - Conservative scope review for legacy set-project, without overwriting past observations or stronger impact states.
+
+          ### Verification
+          Six pre-merge CI workflows passed at f818942: 242 Python tests per Linux 3.10, Linux 3.12 and native Windows 3.12 environment (726 executions), including a 42-step synthetic research journey, independent-process recovery and cleanup. Real Chromium interaction and privacy regressions passed. The merged source tree is identical; main-triggered v0.3 and v0.4 workflows passed.
+
+          ### Compatibility and boundaries
+          Follow the v0.7 Skill and research evolution contract. Legacy set-project remains available, but use evolution preview/apply for full versioned changes. Structural comparisons do not prove scientific compatibility. Real installed Codex/DeepSeek conversational UAT remains pending (#100); synthetic workflows do not constitute live research experiments. Milestone association remains pending. Full final-Claim traceback is planned for v0.8.
+
+          Merged PR: #102. CI: https://github.com/dykuang/research-navigator/actions/runs/46148089699
+          """
+          release = api("/releases/tags/" + tag, missing_ok=True)
+          if release is None:
+              release = api("/releases", "POST", {"tag_name":tag,"target_commitish":target,
+                  "name":"v0.7.0 — Reversible Research & Branch Evolution","body":body,
+                  "draft":False,"prerelease":False,"make_latest":"true"})
+          assert release["tag_name"] == tag and not release["draft"] and not release["prerelease"]
+          assert api("/git/ref/tags/" + tag)["object"]["sha"] == target
+          print("Verified release:", release["html_url"])
+          PY
