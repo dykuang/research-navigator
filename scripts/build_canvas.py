@@ -30,8 +30,9 @@ def build_canvas(root, *, require_unified=False):
     src=template.read_text(encoding="utf-8")
     if src.count("__RN_GRAPH_JSON__")!=1 or src.count("__RN_VIEWS_JSON__")!=1:
         raise ResearchError("canvas template injection placeholders missing")
-    html=(src.replace("__RN_GRAPH_JSON__",embedded_json(graph))
-             .replace("__RN_VIEWS_JSON__",embedded_json(views)))
+    import re
+    payloads={"__RN_GRAPH_JSON__":embedded_json(graph),"__RN_VIEWS_JSON__":embedded_json(views)}
+    html=re.sub(r"__RN_GRAPH_JSON__|__RN_VIEWS_JSON__",lambda m:payloads[m.group()],src)
     dest=project_root/"research"/"canvas"/"index.html"
     dest.parent.mkdir(parents=True,exist_ok=True)
     from rn_core import atomic_text
@@ -47,16 +48,18 @@ def build_canvas(root, *, require_unified=False):
     # Generate the unified graph independently. A damaged OPTIONAL context
     # sidecar must fail closed without making the legacy Canvas unusable.
     from build_unified_canvas import build_unified
+    unified_available=False
     try:
         build_unified(root)
+        unified_available=True
     except (ResearchError, ValueError):
         if require_unified:
             raise
         html=html.replace('<a href="unified.html" id="unifiedNav">统一节点画布</a>',
                           '<span>统一节点画布的数据校验失败；经典画布仍可使用</span>')
-    else:
-        pass
     atomic_text(dest,html)
+    from build_dashboard import build_dashboard_page
+    build_dashboard_page(root,unified_available=unified_available)
     return dest
 
 
