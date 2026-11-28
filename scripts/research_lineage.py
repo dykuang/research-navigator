@@ -146,6 +146,7 @@ def _preview(root,state,targets,sections):
               if i in items and items[i]["type"]=="ExperimentRun"]
     runs_by_result={}
     for run in run_rows:
+        runs_by_result.setdefault(run["id"],[]).append(run)
         if run["result_id"]:
             runs_by_result.setdefault(run["result_id"],[]).append(run)
     links=[]; gaps=[]
@@ -223,6 +224,9 @@ def _preview(root,state,targets,sections):
             gaps.append({"id":ident,"reason":"No directly linked DecisionTrace for selected target"})
     if not selected:
         gaps.append({"id":"brief","reason":"No current brief sections selected"})
+    for row in milestones:
+        if not row["accepted"]:
+            gaps.append({"id":row["id"],"reason":"Milestone not accepted by researcher"})
     return {"schema_version":SCHEMA,"project_id":state["project"]["project_id"],
             "project_revision":state["project"]["revision"],"brief_revision":brief["revision"],
             "research_question":brief["research_question"],"targets":targets,"sections":selected,
