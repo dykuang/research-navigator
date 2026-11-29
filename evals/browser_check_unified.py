@@ -392,6 +392,7 @@ def check_math_rendering():
         ba(root,"method",tex,refs,approval_digest=plan["approval_digest"],confirmed=True)
         idea=add_item(root,kind="Claim",title=r"Toy $x_i^2$",module="synthesis",
                        description=r"完整推导 $\frac{a}{b}$")
+        large=add_item(root,kind="Idea",title=r"Long $\frac{a}{b}$",module="topic")
         before,iv_before=load(root),read(root)
         lite(root,confirmed=True)
         build_canvas(root)
@@ -440,7 +441,12 @@ def check_math_rendering():
                         page.locator("#view").select_option("all")
                         node=page.locator('[data-node="item:'+idea["id"]+'"]')
                         expect(node.locator("math")).to_be_visible()
-                        node.click()
+                        node.press("Enter")
+                        expect(page.locator("#details .rn-inspector-prose mfrac")).to_be_visible()
+                        long_node=page.locator('[data-node="item:'+large["id"]+'"]')
+                        expect(long_node.locator(".heading")).to_contain_text("〔公式〕")
+                        expect(long_node.locator("math")).to_have_count(0)
+                        long_node.press("Enter")
                         expect(page.locator("#details .rn-inspector-prose mfrac")).to_be_visible()
                     page.goto((root/"research/canvas/interview.html").as_uri())
                     expect(page.locator("#confirmed math").first).to_be_visible()
@@ -460,7 +466,7 @@ def check_math_rendering():
                     page.locator("#view").select_option("stages")
                     page.locator("#view").select_option("all")
                     expect(node.locator("math")).to_have_count(1)
-                    node.click()
+                    node.press("Enter")
                     expect(page.locator("#details .rn-inspector-prose mfrac")).to_be_visible()
                     assert not errors,errors
                     assert load(root)==before and read(root)==iv_before
