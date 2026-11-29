@@ -1,7 +1,7 @@
 /* Safe presentation-only MathML and Markdown subset. */
 (function(){
 "use strict";
-const SKIP="script,style,textarea,input,select,option,code,pre,svg,math,.rn-math,.rn-math-error,[contenteditable=true],[data-rn-raw]";
+const SKIP="script,style,textarea,input,select,option,code,pre,svg,math,.rn-math,.rn-math-error,[contenteditable=true],[data-rn-raw],[data-rn-processed=\"1\"]";
 const tick=String.fromCharCode(96), MAX=4000;
 function escaped(s,i){let n=0;while(i>0&&s[--i]==="\\")n++;return n%2===1;}
 function scan(input){
@@ -11,7 +11,7 @@ function scan(input){
    if(s[i]===tick&&!escaped(s,i)){
      let j=i;while(s[j]===tick)j++;const mark=s.slice(i,j),end=s.indexOf(mark,j);
      if(end>=0){flush(i);parts.push({kind:"code",raw:s.slice(i,end+mark.length),value:s.slice(j,end),block:mark.length>=3});i=end+mark.length;cursor=i;continue;}
-     if(mark.length>=3){i=s.length;break;}
+     if(mark.length>=3){flush(i);parts.push({kind:"code",raw:s.slice(i),value:s.slice(j),block:true,unclosed:true});cursor=s.length;i=s.length;break;}
    }
    let open="",close="",display=false;
    if(!escaped(s,i)){
@@ -54,7 +54,7 @@ function inlineText(parent,value,rich){
 function appendPart(parent,part,rich,compactMode){
  if(part.kind==="text"){inlineText(parent,part.raw,rich);return;}
  if(part.kind==="code"){
-   if(!rich){const el=document.createElement("span");el.dataset.rnRaw="";el.textContent=part.raw;parent.appendChild(el);return;}
+   if(!rich||part.unclosed){const el=document.createElement("span");el.dataset.rnRaw="";el.textContent=part.raw;parent.appendChild(el);return;}
    const el=document.createElement(part.block?"pre":"code");
    el.textContent=part.block?part.value.replace(/^[^\n]*\n/,"").replace(/\n$/,""):part.value;
    el.className="rn-code";parent.appendChild(el);return;
@@ -93,15 +93,16 @@ function richBlock(host){
  const fragment=document.createDocumentFragment();let list=null,listType="",table=null;
  function lineContent(row,parent){for(const p of row)appendPart(parent,p,true,false);}
  function rawLine(row){return row.map(p=>p.raw).join("");}
+ function cells(row){const out=[[]];for(const p of row){if(p.kind!=="text"){out.at(-1).push(p);continue;}p.raw.split("|").forEach((s,i)=>{if(i)out.push([]);if(s)out.at(-1).push({kind:"text",raw:s});});}if(out.length>1&&!rawLine(out[0]).trim())out.shift();if(out.length>1&&!rawLine(out.at(-1)).trim())out.pop();return out;}
  for(let i=0;i<rows.length;i++){
    const row=rows[i],raw=rawLine(row),first=row[0],plain=first?.kind==="text"?first.raw:"";
    if(!raw.trim()){list=null;table=null;continue;}
-   if(!table&&raw.includes("|")&&i+1<rows.length&&/^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(rawLine(rows[i+1]))){
+   if(!table&&cells(row).length>1&&i+1<rows.length&&/^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(rawLine(rows[i+1]))){
      table=document.createElement("table");table.className="rn-md-table";fragment.appendChild(table);
-     const tr=table.createTHead().insertRow();for(const cell of raw.trim().replace(/^\||\|$/g,"").split("|")){const th=document.createElement("th");for(const p of scan(cell.trim()))appendPart(th,p,true,false);tr.appendChild(th);}
+     const tr=table.createTHead().insertRow();for(const cell of cells(row)){const th=document.createElement("th");lineContent(cell,th);tr.appendChild(th);}
      table.createTBody();i++;list=null;continue;
    }
-   if(table&&raw.includes("|")){const tr=table.tBodies[0].insertRow();for(const cell of raw.trim().replace(/^\||\|$/g,"").split("|")){const td=tr.insertCell();for(const p of scan(cell.trim()))appendPart(td,p,true,false);}continue;}table=null;
+   if(table&&cells(row).length>1){const tr=table.tBodies[0].insertRow();for(const cell of cells(row)){const td=tr.insertCell();lineContent(cell,td);}continue;}table=null;
    const marker=plain.match(/^(\s*[-+*]\s+|\s*\d+\.\s+)/);
    if(marker){
      const type=/\d/.test(marker[0])?"ol":"ul";
