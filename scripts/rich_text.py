@@ -41,6 +41,11 @@ def assets():
     return tuple(scripts)
 
 
+def renderer_revision():
+    """Presentation-only fingerprint; causes old offline canvases to regenerate."""
+    return hashlib.sha256(("\n".join(assets())+CSS).encode("utf-8")).hexdigest()
+
+
 def inject(page,*,nonce=None,hashed_csp=False):
     if nonce is not None and (not nonce or any(c not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-" for c in nonce)):
         raise ResearchError("Invalid renderer nonce")
@@ -65,7 +70,7 @@ def svg_label(value,limit=23):
     text=str(value)
     # Plain SVG must never display a partial TeX expression. If it contains
     # a plausible delimiter, shorten the literal prefix and mark the formula.
-    m=re.search(r"(?<!\\)(?:\$\$|\$(?!\s|\d)|\\\(|\\\[)",text)
+    m=re.search(r"(?<!\\)(?:\$\$|\$(?=[^\n$]+\$)|\\\(|\\\[)",text)
     if m:
         text=text[:m.start()].rstrip()+" 〔公式〕"
     return text if len(text)<=limit else text[:limit-1]+"…"
