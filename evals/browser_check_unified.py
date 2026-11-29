@@ -366,9 +366,115 @@ def check_paper_material():
     assert not Path(folder).exists()
     print("PASS: paper material disclosure, recorded route SVG, missing evidence and no state mutation")
 
+def check_math_rendering():
+    from blueprint import build as lite, output_path as lite_path
+    from research_brief import preview as bp, apply as ba
+    from research_lineage import preview as rp, export as re, output_path as paper_path
+    with tempfile.TemporaryDirectory(prefix="rn-math-browser-") as folder:
+        root=Path(folder)
+        init_project(root,"SYNTHETIC math",r"研究 $x_i^2$ 与 \(y_i\)")
+        iv=start(root,topic="Toy formulas")
+        q=question()
+        q["text"]=r"研究 $\alpha+\beta$"
+        add_questions(root,[q])
+        answer(root,"Q-0001",r"保留 $\frac{1}{N}$")
+        tex=(r"中文 **损失函数** $x_i^2$"+"\n"+
+             r"$\frac{1}{N}\sum_{i=1}^N x_i^2$"+"\n"+
+             r"\[\begin{bmatrix}a&b\\c&d\end{bmatrix}\]"+"\n"+
+             r"$\begin{aligned}a&=b+c\\d&=e\end{aligned}$"+"\n"+
+             "## 计划\n- First step\n- Second step\n"+
+             "| Symbol | Meaning |\n| --- | --- |\n"+r"| $x_i$ | value |"+"\n"+
+             "Budget $5 and $10. "+chr(96)+"$not_math$"+chr(96)+"\n"+
+             r"Malformed $\unknowncommand{a}$"+"\n"+
+             r"Unsafe $\href{javascript:alert(1)}{x}$ <img src=x onerror=window.pwned=true>")
+        refs=[{"kind":"question","interview_id":iv["interview_id"],"question_id":"Q-0001"}]
+        plan=bp(root,"method",tex,refs)
+        ba(root,"method",tex,refs,approval_digest=plan["approval_digest"],confirmed=True)
+        idea=add_item(root,kind="Claim",title=r"Toy $x_i^2$",module="synthesis",
+                       description=r"完整推导 $\frac{a}{b}$")
+        before,iv_before=load(root),read(root)
+        lite(root,confirmed=True)
+        build_canvas(root)
+        route=rp(root,[idea["id"]],["method"])
+        re(root,[idea["id"]],["method"],approval_digest=route["approval_digest"],confirmed=True)
+        server=ThreadingHTTPServer(("127.0.0.1",0),object)
+        port=server.server_address[1]
+        token="SYNTHETIC-MATH-CAPABILITY"
+        server.RequestHandlerClass=create_handler(root,token,port)
+        server.daemon_threads=True
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        try:
+            with sync_playwright() as playwright:
+                browser=playwright.chromium.launch(headless=True)
+                try:
+                    page=browser.new_page(viewport={"width":1000,"height":850})
+                    errors=[];requests=[]
+                    page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.on("request",lambda req:requests.append(req.url))
+                    page.goto(lite_path(root).as_uri())
+                    expect(page.locator("#module-method math").first).to_be_hidden()
+                    page.locator("#module-method > summary").click()
+                    section=page.locator("#module-method")
+                    expect(section.locator("mfrac").first).to_be_visible()
+                    expect(section.locator("msup, msubsup").first).to_be_visible()
+                    expect(section.locator("mtable").first).to_be_visible()
+                    expect(section.locator("mtable")).to_have_count(2)
+                    expect(section.locator("strong").first).to_have_text("损失函数")
+                    expect(section.locator("li")).to_have_count(2)
+                    expect(section.locator(".rn-md-table math")).to_have_count(1)
+                    expect(section.locator("code")).to_have_text("$not_math$")
+                    expect(section.locator(".rn-math-error")).to_have_count(2)
+                    expect(section).to_contain_text("Budget $5 and $10.")
+                    expect(section.locator("img")).to_have_count(0)
+                    assert not page.evaluate("Boolean(window.pwned)")
+                    assert not any(url.startswith(("http:","https:")) for url in requests),requests
+                    page.locator("#module-method > summary").click()
+                    expect(section.locator("mfrac").first).to_be_hidden()
+                    page.locator("#module-method > summary").click()
+                    expect(section.locator("mfrac").first).to_be_visible()
+                    page.goto((root/"research/dashboard/index.html").as_uri())
+                    page.locator("#briefNav").click()
+                    expect(page.locator("#briefDocument mfrac").first).to_be_visible()
+                    for name in ("index.html","unified.html"):
+                        page.goto((root/"research/canvas"/name).as_uri())
+                        page.locator("#view").select_option("all")
+                        node=page.locator('[data-node="item:'+idea["id"]+'"]')
+                        expect(node.locator("math")).to_be_visible()
+                        node.click()
+                        expect(page.locator("#details .rn-inspector-prose mfrac")).to_be_visible()
+                    page.goto((root/"research/canvas/interview.html").as_uri())
+                    expect(page.locator("#confirmed math").first).to_be_visible()
+                    page.goto((root/"research/canvas/decisions.html").as_uri())
+                    expect(page.locator("#question math").first).to_be_visible()
+                    page.goto(paper_path(root).as_uri())
+                    page.get_by_text("01 当前确认的论文素材",exact=True).click()
+                    page.get_by_text("方法与研究设计",exact=True).click()
+                    expect(page.locator("mfrac").first).to_be_visible()
+                    base=f"http://127.0.0.1:{port}"
+                    page.goto(base+"/unified#token="+token)
+                    expect(page.locator("#projectName")).to_contain_text("实时修订")
+                    page.locator("#view").select_option("all")
+                    node=page.locator('[data-node="item:'+idea["id"]+'"]')
+                    expect(node.locator("math")).to_be_visible()
+                    # Rerender dynamically after filter toggles; no duplicate rendering.
+                    page.locator("#view").select_option("stages")
+                    page.locator("#view").select_option("all")
+                    expect(node.locator("math")).to_have_count(1)
+                    node.click()
+                    expect(page.locator("#details .rn-inspector-prose mfrac")).to_be_visible()
+                    assert not errors,errors
+                    assert load(root)==before and read(root)==iv_before
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown();server.server_close()
+    assert not Path(folder).exists()
+    print("PASS: native MathML, rich prose, literal/invalid/unsafe formula fallback, all HTML and nonce live refresh")
+
 if __name__=="__main__":
     main()
     check_offline_lifecycle()
     check_evolution_workspace()
     check_blueprint_lite()
     check_paper_material()
+    check_math_rendering()
