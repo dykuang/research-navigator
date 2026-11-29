@@ -31,7 +31,8 @@ def build_unified(root):
     payloads = {"__RN_GRAPH_JSON__": embedded_json(graph), "__RN_VIEWS_JSON__": embedded_json(views)}
     output = re.sub(r"__RN_GRAPH_JSON__|__RN_VIEWS_JSON__", lambda m: payloads[m.group()], src)
     destination = paths(root)["root"] / "research" / "canvas" / "unified.html"
-    atomic_text(destination, output)
+    from rich_text import inject
+    atomic_text(destination, inject(output))
     return destination
 
 if __name__=="__main__":
