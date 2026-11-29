@@ -242,7 +242,9 @@ def unified_graph(root, *, include_context=True):
     from research_brief import projection
     from canvas_opportunity import digest
     brief=projection(root,state)
+    from rich_text import renderer_revision
     base.update({
+        "renderer_revision":renderer_revision(),
         "brief":{"digest":digest(brief),"revision":brief.get("revision"),"sections":len(brief["sections"]),
                  "pending_review":len(brief["pending_review"])},
         "evolution": evolution_summary(root, state),

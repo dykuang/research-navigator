@@ -44,7 +44,7 @@ def _regular_files(root):
 
 def _bundle_files(source, name):
     if name == NAMES[0]:
-        includes = ["SKILL.md","README.md","LICENSE","references","scripts","templates"]
+        includes = ["SKILL.md","README.md","LICENSE","references","scripts","templates","vendor"]
         root = source
     else:
         includes = ["SKILL.md","references"]

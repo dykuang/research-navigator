@@ -17,7 +17,8 @@ def build_dashboard_page(root, *, unified_available=True):
     src=template.read_text(encoding="utf-8")
     if not unified_available:
         src=src.replace('href="../canvas/unified.html" id="canvasNav"', 'href="../canvas/index.html" id="canvasNav"')
-    atomic_text(p["dash"],src.replace("__EMBEDDED_STATE_JSON__",embedded_json(payload)))
+    from rich_text import inject
+    atomic_text(p["dash"],inject(src.replace("__EMBEDDED_STATE_JSON__",embedded_json(payload))))
     return p["dash"]
 
 

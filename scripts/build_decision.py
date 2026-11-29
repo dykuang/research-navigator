@@ -57,7 +57,7 @@ article p{margin:6px 0}a{color:#106c80}ul{padding-left:19px}
 const R=JSON.parse(document.getElementById("rn-decision").textContent);
 const $=id=>document.getElementById(id);
 function el(t,c){const x=document.createElement(t);if(c)x.className=c;return x}
-function text(parent,value,tag="p",cls){const x=el(tag,cls);x.textContent=String(value??"");
+function text(parent,value,tag="p",cls){const x=el(tag==="p"?"div":tag,cls);if(tag==="p")x.dataset.rnRich="";x.textContent=String(value??"");
 parent.appendChild(x);return x}
 function cards(target,rows,renderer){const out=$(target);out.replaceChildren();
 if(!rows.length){text(out,"暂无相关记录","p","muted");return}
@@ -86,7 +86,8 @@ text(a,x.lifecycle_status,"span","tag review");
 text(a,"失败范围："+x.failure_scope);text(a,"复审条件："+x.revival_conditions);
 text(a,"自动恢复：禁止；条件是否核验：否","p","muted")});
 </script></body></html>"""
-    atomic_text(dest,page.replace("__REPORT__",packed))
+    from rich_text import inject
+    atomic_text(dest,inject(page.replace("__REPORT__",packed)))
     return dest
 
 if __name__=="__main__":

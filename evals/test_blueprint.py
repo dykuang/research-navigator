@@ -65,7 +65,9 @@ class BlueprintTests(unittest.TestCase):
         self.assertNotIn("Old answer",page)
         self.assertIn("New answer",page)
         self.assertIn("仍待明确的问题",page)
-        self.assertNotIn("<script",page)
+        self.assertNotIn("<script>window.bad=true</script>",page)
+        self.assertIn("script-src",page)
+        self.assertNotIn("<script src=",page)
         self.assertNotIn("<details open",page)
 
     def test_curated_plan_and_escaping(self):
@@ -79,7 +81,9 @@ class BlueprintTests(unittest.TestCase):
         page=output_path(self.root).read_text(encoding="utf-8")
         self.assertIn("Plan 1",page)
         self.assertIn("&lt;script&gt;",page)
-        self.assertNotIn("<script",page)
+        self.assertNotIn("<script>window.bad=true</script>",page)
+        self.assertIn("script-src",page)
+        self.assertNotIn("<script src=",page)
         self.assertIn('id="module-plan"',page)
         self.assertNotIn("Toy objective",page)
         output_path(self.root).write_text(page+"<!-- altered -->",encoding="utf-8")

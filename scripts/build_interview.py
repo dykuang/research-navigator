@@ -70,7 +70,7 @@ button:disabled{background:#a7b6c2;cursor:not-allowed}.draft{white-space:pre-wra
 <script>"use strict";
 const data=JSON.parse(document.getElementById("interview-data").textContent);
 const $=id=>document.getElementById(id);
-function t(parent,element,value,cls){const node=document.createElement(element);node.textContent=String(value??"");
+function t(parent,element,value,cls){const node=document.createElement(element==="p"?"div":element);if(element==="p")node.dataset.rnRich="";node.textContent=String(value??"");
 if(cls)node.className=cls;parent.appendChild(node);return node}
 function cards(name,rows,render){const container=$(name);container.replaceChildren();
 if(!rows.length)t(container,"p","暂无","muted");
@@ -140,7 +140,8 @@ t($("consensus"),"p",data.consensus_note||"尚未请求退出；请继续追问�
 t($("consensus"),"p","仍未解决且由用户明确接受："+(data.accepted_open_questions.join(", ")||"无"),"muted");
 t($("hint"),"p",data.startup_hint);
 </script></body></html>"""
-    atomic_text(dest,page.replace("__INTERVIEW_JSON__",safe))
+    from rich_text import inject
+    atomic_text(dest,inject(page.replace("__INTERVIEW_JSON__",safe)))
     return dest
 
 if __name__=="__main__":
