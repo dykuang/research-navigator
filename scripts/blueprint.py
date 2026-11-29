@@ -51,7 +51,7 @@ def _escape(value):
 
 
 def _paragraph(value):
-    return '<p class="prose">'+_escape(value)+'</p>'
+    return '<div class="prose" data-rn-rich>'+_escape(value)+'</div>'
 
 
 def _ref(ref):
@@ -101,7 +101,8 @@ def _render(data):
 :root{color-scheme:light;--ink:#203247;--muted:#5f7285;--line:#dce4eb;--accent:#176a71;--bg:#f4f7fa;font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
 *{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg);line-height:1.7}main{max-width:900px;margin:auto;padding:40px 24px 60px}header{background:#fff;border:1px solid var(--line);border-top:5px solid var(--accent);border-radius:12px;padding:24px 28px;margin-bottom:24px}.eyebrow,.source,.stamp{color:var(--muted);font-size:.82rem;overflow-wrap:anywhere}.eyebrow{letter-spacing:.11em;font-weight:700}h1{font-size:clamp(1.65rem,4vw,2.35rem);line-height:1.2;margin:.35em 0}h2{font-size:1.22rem;margin:24px 0 10px}h3{font-size:1rem;margin:18px 0 6px}h4{margin:10px 0 4px}p{margin:.5em 0}.topic{font-size:1.08rem;font-weight:550;white-space:pre-wrap;overflow-wrap:anywhere}.notice{border-left:3px solid #8295a7;padding-left:12px;color:var(--muted);font-size:.9rem}.module{border:1px solid var(--line);border-radius:10px;background:#fff;margin:9px 0;overflow:hidden}.module>summary{display:flex;align-items:center;gap:13px;cursor:pointer;padding:14px 18px;list-style:none}.module>summary::-webkit-details-marker{display:none}.module>summary::after{content:"＋";color:var(--accent);font-weight:700}.module[open]>summary::after{content:"−"}.module[open]>summary{border-bottom:1px solid var(--line);background:#f9fbfc}.number{min-width:2ch;color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}.title{flex:1;font-weight:650}.status{font-size:.76rem;color:var(--muted);white-space:nowrap}.content{padding:16px 22px;overflow-wrap:anywhere}.prose{white-space:pre-wrap}.question{border-bottom:1px solid var(--line);padding:10px 0}.question summary{cursor:pointer;font-weight:600}.question:last-child{border-bottom:0}summary:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}footer{margin-top:24px;color:var(--muted);font-size:.8rem}ul{padding-left:1.35em}@media(max-width:540px){main{padding:18px 12px 36px}header{padding:18px}.module>summary{padding:12px;gap:8px}.content{padding:12px 16px}.status{font-size:.7rem}}
 """
-    return ('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+    from rich_text import inject
+    return inject('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">'
             '<meta name="rn-blueprint-digest" content="'+digest(data)+'">'
@@ -111,8 +112,8 @@ def _render(data):
             '<p class="notice">当前蓝图快照 · '+str(data["confirmed_count"])+' 项访谈回答已确认 · '+str(len(sections))+' 个整理章节 · '+str(len(data["open_questions"]))+' 个待明确问题。'
             '人工确认不等于科学验证；此页面不批准执行或结束访谈。</p></header>'
             '<h2>蓝图与计划概览</h2><p class="source">点击任一模块标题展开内容，其他模块可保持折叠。</p>'
-            +''.join(rows)+'<footer>本地只读快照 · 无外部资源、无脚本、无需画布或服务器。研究更新后请显式重新生成并重新打开。</footer>'
-            '</main></body></html>\n')
+            +''.join(rows)+'<footer>本地只读快照 · 内嵌离线公式渲染，无外部资源、无需画布或服务器。研究更新后请显式重新生成并重新打开。</footer>'
+            '</main></body></html>\n',hashed_csp=True)
 
 
 def _status(root,data):
