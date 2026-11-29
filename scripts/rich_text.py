@@ -57,3 +57,15 @@ def inject(page,*,nonce=None,hashed_csp=False):
     attr=' nonce="'+nonce+'"' if nonce is not None else ""
     markup="<style>"+CSS+"</style>"+''.join('<script'+attr+'>'+s+'</script>' for s in scripts)
     return page.replace("</head>",markup+"</head>",1)
+
+
+def svg_label(value,limit=23):
+    """Plain SVG label with whole-formula placeholder; full text in SVG title."""
+    import re
+    text=str(value)
+    # Plain SVG must never display a partial TeX expression. If it contains
+    # a plausible delimiter, shorten the literal prefix and mark the formula.
+    m=re.search(r"(?<!\\)(?:\$\$|\$(?!\s|\d)|\\\(|\\\[)",text)
+    if m:
+        text=text[:m.start()].rstrip()+" 〔公式〕"
+    return text if len(text)<=limit else text[:limit-1]+"…"
