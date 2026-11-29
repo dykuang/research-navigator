@@ -255,9 +255,10 @@ def output_path(root):
 
 
 def _render(data):
+    from rich_text import svg_label
     esc=lambda value:html.escape(str(value),quote=True)
     def p(value):
-        return "<p>"+esc(value)+"</p>"
+        return '<div data-rn-rich>'+esc(value)+"</div>"
     def block(title,body):
         return "<details><summary>"+esc(title)+"</summary><div>"+body+"</div></details>"
     def obj(value):
@@ -307,7 +308,9 @@ def _render(data):
             lines.append(f'<path d="{path}" fill="none" stroke="{color}" stroke-width="1.8" marker-end="url(#arrow-{kind})"><title>'+esc(e["from"]+" "+e["type"]+" "+e["to"])+'</title></path>')
         nodes=[]
         for i,(x,y) in pos.items():
-            title=labels.get(i,i);short=title if len(title)<=19 else title[:18]+"…"
+            title=labels.get(i,i)
+            # Raw SVG text does not support MathML consistently; avoid splitting TeX.
+            short=svg_label(title,19)
             fill="#e3f2f1" if i in seeds else "#ffffff"
             nodes.append(f'<g><rect x="{x}" y="{y}" width="174" height="54" rx="7" fill="{fill}" stroke="#849aaa"/><text x="{x+9}" y="{y+19}" font-size="11" fill="#3c566b">'+esc(i)+'</text><text x="'+str(x+9)+'" y="'+str(y+38)+'" font-size="12" fill="#233649">'+esc(short)+'</text><title>'+esc(title)+'</title></g>')
         return '<div class="diagram"><svg role="img" aria-label="Recorded route '+kind+'" xmlns="http://www.w3.org/2000/svg" width="'+str(width)+'" height="'+str(height)+'" viewBox="0 0 '+str(width)+' '+str(height)+'"><defs><marker id="arrow-'+kind+'" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#657a8a"/></marker></defs>'+''.join(lines)+''.join(nodes)+'</svg></div>'+p("箭头为实际记录方向；节点位置只辅助阅读，不表示科学因果。")
@@ -332,14 +335,15 @@ def _render(data):
         block("历史来源",obj(data["evolution"]["nodes"])))
     body+=block("04 决策溯源链 · 仅记录",obj(data["decisions"]))
     body+=block("05 待复核与缺口 · "+str(len(data["gaps"]))+" 项",obj(data["gaps"]))
-    return ('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    from rich_text import inject
+    return inject('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'">'
         '<title>Research Paper Material — Review</title><style>body{margin:0;background:#f4f7fa;color:#233649;font:16px/1.6 system-ui,sans-serif}main{max-width:960px;margin:auto;padding:24px}header,details{background:white;border:1px solid #dce4eb;border-radius:10px;padding:16px;margin:12px 0}header{border-top:4px solid #176a71}summary{cursor:pointer;font-weight:650}pre,p,li{white-space:pre-wrap;overflow-wrap:anywhere}pre{font-size:12px;background:#f5f7fa;padding:12px}small{color:#657a8a}.relation{color:#176a71;font-weight:600}h1{font-size:clamp(1.5rem,4vw,2rem)}.diagram,.table{overflow:auto;max-width:100%;margin:12px 0}.diagram{background:#f5f8fa;border:1px solid #dce4eb;border-radius:8px}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #dce4eb;text-align:left;padding:8px;vertical-align:top}</style></head><body><main><header>'
         '<small>RESEARCH LINEAGE · REVIEW PACKAGE</small><h1>最终科研路径与论文材料</h1>'+
         p(data["research_question"])+p("选定目标："+", ".join(data["targets"]))+
         p("项目修订 "+str(data["project_revision"])+" · 文档修订 "+str(data["brief_revision"]))+
         p(data["warning"])+p("用户确认的是材料选择，不是科学结论。离线快照，更新后需重新预览。")+
-        '<small>Selection digest: '+esc(data["approval_digest"])+'</small></header>'+body+'</main></body></html>\n')
+        '<small>Selection digest: '+esc(data["approval_digest"])+'</small></header>'+body+'</main></body></html>\n',hashed_csp=True)
 
 
 def export(root,targets,sections,*,approval_digest,confirmed=False):
