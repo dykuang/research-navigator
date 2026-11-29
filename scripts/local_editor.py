@@ -197,6 +197,8 @@ def create_handler(root, token, port):
                 page = (template.read_text(encoding="utf-8")
                         .replace("__EMBEDDED_STATE_JSON__", "null")
                         .replace("__DASHBOARD_NONCE__", nonce))
+                from rich_text import inject
+                page=inject(page,nonce=nonce)
                 self._headers(200, content_type="text/html", nonce=nonce)
                 self.wfile.write(page.encode("utf-8"))
                 return
@@ -233,7 +235,8 @@ def create_handler(root, token, port):
                         .replace("__RN_GRAPH_JSON__",embedded_json(empty_graph))
                         .replace("__RN_VIEWS_JSON__",embedded_json(empty_views))
                         .replace("__CANVAS_NONCE__",nonce))
-                raw = page.encode("utf-8")
+                from rich_text import inject
+                raw = inject(page,nonce=nonce).encode("utf-8")
                 self._headers(200,content_type="text/html",nonce=nonce)
                 self.wfile.write(raw)
                 return
