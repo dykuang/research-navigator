@@ -57,7 +57,8 @@ def build_canvas(root, *, require_unified=False):
             raise
         html=html.replace('<a href="unified.html" id="unifiedNav">统一节点画布</a>',
                           '<span>统一节点画布的数据校验失败；经典画布仍可使用</span>')
-    atomic_text(dest,html)
+    from rich_text import inject
+    atomic_text(dest,inject(html))
     from build_dashboard import build_dashboard_page
     build_dashboard_page(root,unified_available=unified_available)
     return dest
