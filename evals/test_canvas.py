@@ -79,12 +79,12 @@ class CanvasTests(unittest.TestCase):
             self.skipTest("node executable not installed")
         html=build_canvas(self.root).read_text(encoding="utf-8")
         matches=re.findall(r"<script(?: [^>]*)?>(.*?)</script>",html,re.S)
-        scripts=[x for x in matches if "(function(){" in x]
-        self.assertEqual(len(scripts),1)
-        cp=subprocess.run(["node","--check"],input=scripts[0],text=True,
-                          # Windows GitHub runners occasionally take >10 s to launch Node.
-                           capture_output=True,timeout=60)
-        self.assertEqual(cp.returncode,0,cp.stderr)
+        scripts=[x for x in matches if not x.lstrip().startswith("{")]
+        self.assertEqual(len(scripts),3)
+        for script in scripts:
+            cp=subprocess.run(["node","--check"],input=script,text=True,encoding="utf-8",
+                              capture_output=True,timeout=60)
+            self.assertEqual(cp.returncode,0,cp.stderr)
     def test_layout_only_does_not_change_research_state(self):
         add_item(self.root,kind="Idea",title="Idea",module="topic")
         original=load(self.root)
