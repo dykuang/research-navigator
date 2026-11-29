@@ -24,6 +24,8 @@ function scan(input){
    const start=i+open.length;let end=start,found=false;
    while(end<s.length&&end-start<=MAX){
      if(!display&&s[end]==="\n")break;
+     // A single-dollar candidate must not cross a Markdown code delimiter.
+     if(open==="$"&&s[end]===tick&&!escaped(s,end))break;
      if(s.startsWith(close,end)&&!escaped(s,end)){
        if(close==="$"&&(s[end-1]==="$"||s[end+1]==="$"||/\s/.test(s[end-1]||"")||/[0-9]/.test(s[end+1]||"")))break;
        found=end>start;break;
