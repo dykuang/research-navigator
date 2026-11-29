@@ -269,7 +269,7 @@ function render(){
     if(st.impact_status&&st.impact_status!=="current")el.classList.add(st.impact_status);
     if(state.selected===id)el.classList.add("selected");
     for(const [cls,content] of [["type",n.type+" · "+n.entity_id],["heading",n.label],["foot",[st.lifecycle_status,st.impact_status].filter(Boolean).join(" / ")||"参考记录"]]){
-      const child=document.createElement("div");child.className=cls;child.textContent=safeText(content);el.appendChild(child);
+      const child=document.createElement("div");child.className=cls;child.textContent=safeText(content);if(cls==="heading")child.title=safeText(content);el.appendChild(child);
     }
     el.addEventListener("pointerdown",ev=>startNodeDrag(ev,id));
     el.addEventListener("keydown",ev=>nodeKey(ev,id));
@@ -301,7 +301,11 @@ function selectNode(id){
     const h=document.createElement("h3");h.textContent=title;box.appendChild(h);
     const pre=document.createElement("pre");pre.textContent=content;box.appendChild(pre);
   }
-  section(node.type+" · "+node.entity_id,node.label);
+  function prose(title,content){if(!content)return;const h=document.createElement("h3");h.textContent=title;box.appendChild(h);const div=document.createElement("div");div.className="rn-inspector-prose";div.dataset.rnRich="";div.textContent=content;box.appendChild(div);}
+  prose(node.type+" · "+node.entity_id,node.label);
+  prose("完整描述",node.description);
+  for(const [title,key] of [["实验观察","observation"],["下一步","next_action"],["验收标准","acceptance_criteria"],["回答","answer"],["补充说明","supplement"],["建议","recommendation"],["最低成本验证","lowest_cost_check"]])prose(title,node.metadata?.[key]);
+  if(node.metadata?.decision_trace)prose("决策理由",node.metadata.decision_trace.rationale);
   section("状态（来自权威研究记录）",JSON.stringify(node.statuses||{},null,2));
   section("研究与证据信息",JSON.stringify(node.metadata||{},null,2));
   if(node.metadata&&node.metadata.decision_history)
@@ -691,7 +695,7 @@ function exportSvg(){
     const title=makeSvg("text",{x:p.x+10,y:p.y+24,fill:"#25435b","font-size":11});
     title.textContent=n.type+" · "+n.entity_id;out.appendChild(title);
     const label=makeSvg("text",{x:p.x+10,y:p.y+45,fill:"#16283e","font-size":12});
-    label.textContent=n.label.length>23?n.label.slice(0,22)+"…":n.label;out.appendChild(label);
+    label.textContent=RNMath.compact(n.label,23);const rawTitle=makeSvg("title",{});rawTitle.textContent=n.label;label.appendChild(rawTitle);out.appendChild(label);
   }
   const title=makeSvg("title",{});title.textContent="Research Canvas read-only, project revision "+graph.project_revision;
   out.insertBefore(title,out.firstChild);
