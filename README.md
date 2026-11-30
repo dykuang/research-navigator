@@ -1,176 +1,225 @@
-# Research Navigator · v0.4.0 Research Decision Intelligence
+# Research Navigator · 科研导航
 
-> v0.4.0 is the release target. Scientific decision outputs are read-only advisory projections, not automatic experiment execution or scientific verification. See [v0.4 UAT](docs/uat-report-v0.4-2026-11-23.md).
+**从一个模糊的研究想法，到一份可确认、可执行、可追溯的研究计划。**
 
-科研项目的交互式规划 + 可追溯状态 + 原生离线 HTML 工作台。面向五个互相联动的模块：选题、文献与基线、实验、路线调整、总结。核心能力是 `active / parked / quarantined / retired / under-revival-review` 的受控研究记忆，以及明确定义的证据/人审/结果状态。
+[English](README.en.md) · [演示导览](docs/demo.md) · [快速安装](#安装) · [使用指南](#快速上手) · [版本记录](CHANGELOG.md)
+
+Research Navigator 是面向研究生、科研人员和导师的 **Agent Skill**。它通过多轮科研诘问（Grilling）帮助你明确研究问题、知识缺口、假设、实验设计和执行计划，并将已确认的信息保存在项目中，而不只留在聊天记录里。
+
+你可以只用它讨论选题、生成一份独立的研究蓝图；也可以随着研究深入，启用科研画布、管理竞争路线和证据，最终整理论文素材。无需在一开始搭建复杂的管理系统。
+
+## 演示：从选题到科研蓝图
+
+[查看 2 分 50 秒演示的内容导览](docs/demo.md)。演示以数学系专项定题为例，比较候选方向、逐步确认约束、先检查文献再收敛知识缺口，最终生成可折叠的 Blueprint Lite。
+
+```mermaid
+flowchart LR
+    A["初步研究想法"] --> B["Grilling 多轮确认"]
+    B --> C["Blueprint Lite<br/>独立 HTML"]
+    B --> D["Living Research Brief<br/>当前科研主线"]
+    D --> E["Research Workspace<br/>路线、实验与证据"]
+    E --> F["Paper Material<br/>科研路径与论文素材"]
+    E -->|"修订与回退"| B
+```
+
+## 可以做什么？
+
+| 你的需求 | Research Navigator 如何帮助 |
+| --- | --- |
+| 想法模糊，不知道如何定题 | **Grilling**：逐轮追问，给出可比较的选项、推荐理由和低成本验证建议；允许自由回答、补充、暂缓和修订。 |
+| 只想获得一份研究计划 | **Blueprint Lite**：将已确认的内容生成独立、可折叠的 HTML；不需要建立完整图谱，也无需结束 Grilling。 |
+| 长期研究中容易忘记前面的共识 | **Living Research Brief**：维护紧凑的当前科研主线，来源变更时提醒复核；失效内容不混入当前正文。 |
+| 研究路线复杂、想可视化关系 | **Research Workspace**：按阶段展开节点、查看假设、实验、证据、决策和里程碑；支持聚焦、筛选、拖动及关系检查。 |
+| 实验失败，想回退或尝试其他方向 | **Research Evolution**：草稿、检查点、语义差异、分支比较、选择性回收及重组，保留历史和失败范围。 |
+| 准备组会、论文或研究总结 | **Research Lineage**：选择最终贡献和里程碑，分别回查科学证据、思路演化和决策来源，生成待审查的论文材料。 |
+
+HTML 支持常用 Markdown 富文本与 LaTeX 数学公式，渲染资源本地内嵌，现代浏览器可离线查看。
 
 ## 安装
 
-将整个 `research-navigator/` 文件夹解压到你的 Agent Skill 目录（例如 Codex 的 skills 目录）中，或在支持本地 Skill 的 Agent 中登记此目录。Skill 应读取根目录的 `SKILL.md`；不同 Agent 的安装路径和发现机制可能不同，本 ZIP 不会自动安装到你的账号/IDE。
+### 环境要求
 
-## v0.2 已实现的数据与命令能力（Issues #2–#5）
+- 已有支持本地 Skill、文件读写及终端命令的 Agent，例如 Codex 或 DeepSeek Harness（DSH）。
+- Git 和 Python 3.10+（推荐 3.12）。Research Navigator 的常规运行使用 Python 标准库，不需要额外安装 Node.js 数学渲染依赖；Harness 自身依赖按其安装说明配置。
+- 用于查看生成 HTML 的现代浏览器（需支持 MathML）。
 
-当前开发分支在旧功能上新增了显式 schema 迁移/备份/恢复、版本冲突检查、ResearchBranch、科学验收型 Milestone、Claim–Evidence 关联，以及轻量 SessionRef（不读取聊天正文）。**#2–#5 的范围是数据层；后续 #6–#12 已在本开发分支实现受控提案 Bridge、交互画布、研究归档回收与 SessionRef UI。** 独立离线 HTML 仍为只读快照。
+当前 README 描述 `main` 上已合并的功能（含 v0.8 和数学公式修复）。**最新正式发布是 [v0.7.0](https://github.com/dykuang/research-navigator/releases/tag/v0.7.0)，v0.8 尚未正式发布。** 若需要本页介绍的 Blueprint Lite 等功能，请安装 `main`。
 
-- 升级已存在项目：先运行 `python scripts/migrate_state.py preview PROJECT_ROOT`，确认无误后运行 `python scripts/migrate_state.py apply PROJECT_ROOT`；出现事务残留时运行 `python scripts/migrate_state.py recover PROJECT_ROOT`。
-- 创建和管理分支/里程碑、证据链、Agent SessionRef：使用 `python scripts/v02_project.py --help`，参考 [v0.2 操作示例](references/v02-operations.md) 和 [schema 契约](references/state-schema.md)。
-- Agent/CLI 的人类授权要求未改变。 `--actor` 只记录声明，不是身份认证；URL 符合 HTTPS 不代表已验证 Codex 可跳转。
-
-开发质量门槛：`python -m unittest discover -s evals -p 'test_*.py' -v`，GitHub Actions 在 Python 3.10/3.12 上运行相同套件。历史 v0.1 项目保留原始记录，不会静默迁移。
-
-## v0.2 本地提案写回（#6）
-
-新增可选的 **localhost-only proposal bridge**，只允许浏览器提交待确认的科研提案：`python scripts/local_editor.py serve PROJECT_ROOT`。它绑定 `127.0.0.1`，在终端打印一次性启动用的随机访问令牌 URL。浏览器仅能排队提案，不能直接批准或修改科研状态。
-
-在**另一交互终端**运行 `python scripts/local_editor.py inspect PROJECT_ROOT PROPOSAL_ID`，确认具体内容，再通过 `approve` 或 `reject` 子命令逐条处理。审批要求交互 TTY 和完整确认字符串；提案的 revision 不匹配会被拒绝。详见 [安全与操作说明](references/local-bridge-security.md)。这是本机工作流防护，不是身份认证或云端多人协作服务。
-
-现有 `research/dashboard/index.html` 依然完全离线、只读；正在规划的无限画布 #8/#10 尚未实现。
-
-## v0.2 无限科研画布（#7–#9）
-
-已新增不依赖 CDN 或外部 JS 的**无限研究画布**。在项目根目录运行 `python scripts/build_dashboard.py PROJECT_ROOT` 后，会同时生成经典只读 SVG 工作台和 `research/canvas/index.html`。后者提供自由平移/缩放、拖动卡片、迷你地图、研究路线/证据/成果切换、过滤与详情检查，并能导出只读 SVG。
-
-节点位置、视口、折叠和固定模块组只属于**视图层**。浏览器“保存布局”存储在当前浏览器；可导出 JSON，再通过 `python scripts/canvas_views.py save PROJECT_ROOT LAYOUT_FILE --name default` 写入 `research/canvas/views.json`，重新生成画布即可跨设备或版本恢复布局。这**不会修改科学证据、研究状态或审批历史**。
-
-具体操作、离线兼容说明和限制见 [Canvas 使用指南](references/canvas-guide.md)。真正的画布语义编辑与 #6 提案接口整合仍计划在 #10，实现前不会出现虚假审批或“保存科研成果”按钮。
-
-## v0.2 画布语义提案与人工审批（#10）
-
-在 `python scripts/local_editor.py serve PROJECT_ROOT` 打印的私有本机地址打开服务首页，点击 **Open interactive Research Canvas**。这与之前独立的只读 HTML 画布不同：本机画布从受令牌保护的 `/api/graph` 读取**当前权威科研状态**，支持创建 Idea/Hypothesis/Task、ResearchBranch、科学 Milestone，安全建立/撤销关系，添加证据引用和修改待确认的验收条件。
-
-任何修改都须 **模拟预览（显示变更前后与影响）→ 提交待审批提案 → 本机交互终端逐条审阅并批准/拒绝 → 刷新科研图**。浏览器无直接批准或执行科研实验的能力。修改真实状态的审批命令为 `python scripts/local_editor.py approve PROJECT_ROOT PROPOSAL_ID`，必须在交互终端输入完整确认文本；旧修订版本、非法归档操作和无效证据会被拒绝。
-
-不启动服务时，`research/canvas/index.html` 仍是自包含、离线、只读 HTML，允许**导出提案草案 JSON**而不是虚假的“保存科研结果”。详见 [画布指南](references/canvas-guide.md) 与 [本机写回安全说明](references/local-bridge-security.md)。**终端确认不是身份认证，人工批准也不等于科学验证**。
-
-## v0.2 完整能力与发布边界（#11–#14）
-
-- **#11**：可从连接本机 Bridge 的画布提出 archive/park/quarantine/retire，正式双阶段回收复审，保留旧失败范围与 Result，产生新 `hypothesis` 派生候选（不是直接恢复旧研究路线）。
-- **#12**：SessionRef 多对多关联、Provider/Workspace 筛选、复制真实 Session ID；**真实 Codex 自动深链接尚未验证**，不会凭空构造 URL 或导入聊天正文。
-- **#13**：自动化合成数据回归与原生 Windows CI；真实用户电脑上的 Codex 安装与导航必须按 [Windows/Codex 验收清单](references/windows-codex-qa.md) 手动验证。
-- **#14**：完整发布检查见 [Release checklist](docs/release-v0.2.md) 和 [CHANGELOG](CHANGELOG.md)。GitHub 项目管理 Milestone 与科研实体 `Milestone` 是两回事。
-
-**安全原则**：画布里的科研修改只有经过 preview → pending proposal → 交互终端独立审批 → 刷新后才生效；`actor=user` / `confirmed=True` 不是身份认证；学术证据仍需独立核验。Windows PowerShell 运行含中文科研元数据的 CLI 时推荐先运行 `$env:PYTHONUTF8='1'`。
-
-## 30 秒起步
-
-需要 Python 3.10+，不需要第三方包。以下命令从 Skill 目录执行：
+### 1. 获取代码
 
 ```bash
-python scripts/update_project.py init /tmp/my-research --name '示例项目' --question '尚待精确定义'
-python scripts/update_project.py add-item /tmp/my-research --type Idea --title '初步候选方向' --module topic --next-action '定义问题、指标与资源'
-python scripts/validate_state.py /tmp/my-research
-python scripts/query_research_items.py /tmp/my-research --mode planning
-python scripts/build_dashboard.py /tmp/my-research
+git clone https://github.com/dykuang/research-navigator.git
+cd research-navigator
 ```
 
-浏览器打开 `/tmp/my-research/research/dashboard/index.html`（实际位置以你指定的项目根目录为准）。现有项目请用 `summary`/`validate_state` 恢复，**不要再次 init**。
+以下安装命令都从这个**源码仓库**运行，不是从科研项目目录运行。
 
-## 文件树
+### 2. 选择一个安装位置
 
-- `SKILL.md` — Agent 激活与协议入口
-- `references/` — 访谈、证据、跨模块、状态机制、生命周期、HTML 合同、五模块协议
-- `scripts/rn_core.py` — 规范状态模型、事件与安全状态变化
-- `scripts/update_project.py` — CLI 创建、修改、关联、归档、回收、项目属性
-- `scripts/query_research_items.py` — planning/risk/archive/synthesis 隔离查询
-- `scripts/validate_state.py` — 状态和依赖关系校验
-- `scripts/build_dashboard.py` — 只读离线 HTML + 派生归档卡
-- `templates/` — 文献基线、话题、实验、导师审核、交接模板
-- `evals/` — 自动化单元/集成测试、人工 Agent 交互评估
-
-学生项目文件独立放在指定根目录下，默认有 `RESEARCH.md`、`research/state`、`research/dashboard`；归档按需生成。`CONTEXT.md` 术语表由 Agent 在用户确认术语定义后创建/维护。
-
-## 已实现与限制
-
-**已实现**：纯 stdlib 项目初始化、稳定 ID、主要实体状态、人工审批门槛（以 Agent 取得真实同意为前提）、关系校验和循环检测、跨依赖影响标注、追加式事件、归档卡、两阶段回收、新 ID 派生、程序化检索隔离、可搜索的纯离线 HTML/SVG 看板、模拟测试。
-
-**当前限制**：CLI 中 `--actor` 是人为声明，不是身份认证；没有在线协作同步、数据库事务、跨机器文件锁、来源真实性自动联网核验、论文搜索 API、真实实验运行器或成本估算。Markdown 研究笔记由 Agent 按模板和已有结构持续维护，而非全部由 CLI 自动生成。工作台**不能**直接在浏览器内批准或保存；每次变更由 CLI 生成新版 HTML 快照。Archify 未启用：尚未检查其完整兼容 API/schema，原生 SVG 不依赖它。审计日志是 append-only 意图，不带防篡改密码学保证；应使用版本控制/备份确保高可靠性。结果工件路径需 Agent 实际核实，不能仅凭字段存在声称实验有效。
-
-## 测试
+<details open>
+<summary><b>Codex 与 DeepSeek 共享安装（推荐给多 Harness 用户）</b></summary>
 
 ```bash
-python -m unittest discover -s evals -p 'test_*.py' -v
+python scripts/install_harness.py install --provider shared --scope user
+python scripts/install_harness.py install --provider shared --scope user --apply
+python scripts/install_harness.py doctor --provider shared --scope user
 ```
 
-`evals/agent-scenarios.md` 包含需要在真实 Agent 环境验证的对话/审批/工具不可用场景；这些不能由纯 Python 测试冒充已通过。
+默认位置为 `~/.agents/skills/`；自定义 `DSH_AGENTS_HOME` 时以实际配置为准。两个 Harness 都需要启用并识别该共享目录。
 
-## 许可证
+</details>
 
-MIT License，见 [LICENSE](LICENSE)。
+<details>
+<summary><b>仅 Codex</b></summary>
 
-## v0.4 Research Decision Intelligence
+```bash
+python scripts/install_harness.py install --provider codex --scope user
+python scripts/install_harness.py install --provider codex --scope user --apply
+python scripts/install_harness.py doctor --provider codex --scope user
+```
 
-v0.4.0 在已有 v0.3 科学推理图上新增只读决策辅助，正式发布前需完成合并和发布检查。在 v0.3 的可验证 Run、Scoped Evidence、DecisionTrace 基础上，新增只读决策分析：
+默认位置为 `~/.codex/skills/`，或 `CODEX_HOME/skills/`。
 
-- `python scripts/v04_project.py PROJECT_ROOT gaps` — 依赖、证据、里程碑验收缺口；
-- `python scripts/v04_project.py PROJECT_ROOT opportunities` — 与可证伪观察相关的最低成本检查草案（**成本未知，不保证有效或获准执行**）；
-- `python scripts/v04_project.py PROJECT_ROOT archive` — 已搁置/隔离/退休研究路线的复审条件看板（**不自动重启**）；
-- `python scripts/v04_project.py PROJECT_ROOT brief --format markdown --output advisor.md` — 导师决策摘要；
-- `python scripts/build_dashboard.py PROJECT_ROOT` — 保留原工作台与画布，额外生成 `research/canvas/decisions.html` 离线只读决策页（非实时审批 UI）。
+</details>
 
-架构约束：当前项目状态 schema 仍为 `0.2.0`，v0.4 为派生分析层，不另建权威科学数据库。新建议不改变 `workflow / epistemic / review / outcome / lifecycle`，不自动将负结果视作科学证伪，也不基于未经验证的来源宣称有文献共识。详见 `references/decision-v04.md`、`docs/roadmap/v0.4.md`。
+<details>
+<summary><b>仅 DeepSeek Harness</b></summary>
 
-## v0.4.1 · Persistent Research Grilling（开发分支）
+```bash
+python scripts/install_harness.py install --provider deepseek --scope user
+python scripts/install_harness.py install --provider deepseek --scope user --apply
+python scripts/install_harness.py doctor --provider deepseek --scope user
+```
 
-本版本针对「在新会话回答后，Research Navigator 会不会继续追问」的问题增加**显式启动、持续访谈、跨会话状态恢复、用户确认退出**的生命周期。它不让一个新独立 Codex Session 自动继承旧的 Skill 调用，恢复仍需显式 `$research-navigator` 或用户主动安装项目级 `AGENTS.md` 指引。
+默认位置为 `~/.dsh/skills/`，或 `DSH_HOME/skills/`。参见 [DSH 安装与运行指南](references/harnesses/deepseek.md)。
 
-- `scripts/rn_interview.py` — `research/interviews/current.json` 持久化状态机，独立于科学状态、锁和原子写入、修订检查、审计记录。
-- `scripts/interview.py` — `start`、`add-questions`、`answer`、`next`、`pause`、`resume`、`request-exit`、`reject-exit`、`confirm-exit`、`handoff`。
-- `scripts/install_interview_guidance.py PROJECT_ROOT` 先只读预览，`--apply` 才在项目根目录追加 `AGENTS.md` 指引；不改全局设置。
-- `scripts/build_dashboard.py PROJECT_ROOT` 为已有访谈生成 `research/canvas/interview.html` 离线只读快照，不改变任何研究状态。
-- 完整状态转换、数据模型、CLI 示例、Agent/Windows 限制见 [访谈协议](references/interview-v041.md) 和 [v0.4.1 Roadmap](docs/roadmap/v0.4.1.md)。
+</details>
 
-**最简单的使用方式：** 已安装 Skill 的 Codex 中明确说「在这个研究项目使用 research-navigator 开始 Grilling，多轮追问直到我确认结束；下次继续之前读取 `interview.py status/next`」。若更换全新对话，会再次显式引用 Skill；**记录持久不代表 Skill 永远自动激活**。
+<details>
+<summary><b>仅安装到指定科研项目</b></summary>
 
-v0.4.1 的 Agent 长会话行为与用户 Windows/Codex 环境仍需要人工验收，CLI 的 `--actor user` 不是身份认证。Release 发布以 GitHub 上正式 tag 为准，开发分支不代表稳定版本。
+```bash
+python scripts/install_harness.py install --provider shared --scope project --project "PROJECT_ROOT"
+python scripts/install_harness.py install --provider shared --scope project --project "PROJECT_ROOT" --apply
+python scripts/install_harness.py doctor --provider shared --scope project --project "PROJECT_ROOT"
+```
 
-## v0.4.2 · Interactive Grilling Choices（开发中）
+将 `PROJECT_ROOT` 替换为实际存在的科研项目根目录（DSH 默认以最近的 Git 根目录作为发现范围）。共享/Codex 安装到 `.agents/skills/`；DeepSeek 专用项目安装改用 `--provider deepseek`，位置为 `.dsh/skills/`。
 
-v0.4.2 在 v0.4.1 的持久访谈上添加结构化回答选项、任何题目都允许的 Other 自定义答案、Codex 原生 `request_user_input` 参数预览（**必须检查运行时实际支持**）和文字降级方案、离线 Canvas 单选/自定义输入草案。原有字符串选项与 `answer --text` 均保留兼容；被用户更改的答案会重新标记相关下游问题。详见 [v0.4.2 交互问答说明](references/interview-v042.md)。
+</details>
 
-这不是 v0.4.2 正式发布声明。Codex 客户端原生提问界面依赖当前模式；仅生成 JSON 请求不等于实际显示。HTML 也不执行真实回答写入或科研批准。
+无 `--apply` 的安装或卸载命令只预览。安装器会安装两个 Skill：
 
+- `research-navigator` — 主科研工作流。
+- `ask-research-navigator` — 使用帮助与工作流推荐。
 
-Codex 的部分默认模式还提供非阻塞 `request_user_input_async`，需要单独格式 `title + options`。工具的 `accepted=true` 只表示请求送达，不是用户回答。详见 [v0.4.2 指南](references/interview-v042.md)；界面实际呈现必须在用户的客户端验收。
+`doctor` 应报告两个 Skill 的 `exists`、`skill_file_present` 和 `owned_unmodified` 均为 true；随后在实际 Agent 中确认 Skill 可发现并能加载。文件安装成功不等于客户端已经激活。
 
-### v0.4.2 弹窗失败保障与自由补充说明
+## 快速上手
 
-如果 Codex 当前模式没有原生问题弹窗，或者调用失败／取消／无法获得实际回答，Research Navigator 会改用普通聊天提问（A/B/C + **其他／自定义输入** + **补充说明（可选）**）。使用 `scripts/interview.py PROJECT_ROOT present --question Q-0001` 查看完整普通问答；只有实际客户端支持时才用 `--capability sync|async` 构造原生请求参数。如果原生交互失败，增加 `--failure unavailable|error|timeout|cancelled|no-answer` 获得降级文本。代码不会替客户端弹窗或伪装人类确认。
+**1. 打开科研项目。** 在 Agent 中打开实际研究文件夹，不是 Research Navigator 源码仓库。新项目由 Agent 在你授权后初始化；已有项目直接恢复，不要再次初始化。
 
-无论选择哪一项，都可附加 `answer --choice ID --supplement '补充想法'`；选择「其他」还可以提供 `--custom-answer`。自由补充会保存进访谈状态和跨会话交接，不会冒充正式科研证据。测试见 `evals/test_interview_choices.py` 和 `evals/browser_check_v042.py`。
+**2. 显式调用 Skill。** 不需要先生成 HTML，也不需要记忆一组复杂命令。可以直接说：
 
+> 使用 research-navigator，帮我开展持续的科研 Grilling。我目前只有一个大致的方向，请逐步明确研究问题、文献缺口、可行方案和验证计划，直到我确认结束。
 
-## v0.5 development — Multi-Harness Research Navigation
+Agent 会根据实际项目状态提问、记录确认后的答案，并在合适时推荐生成蓝图或工作台。支持原生问答工具的客户端可展示选择器，否则使用普通聊天选项与自由输入。
 
-The development branch adds a read-only DSH question adapter, opt-in two-skill installer/doctor, DeepSeek SessionRef, and explicit shared-project interview handoff. See [DSH guide](references/harnesses/deepseek.md) and [capability contract](references/harnesses/contract.md). Existing Codex flags are preserved. The source-level DSH schema is checked at upstream commit 4b399c39; real Web/Desktop/Windows activation remains unverified. No new scientific schema migration or automatic session discovery. Older software may reject new deepseek provider records. No release tag is claimed.
+**3. 按需生成结果。** 
 
+> 使用 research-navigator，根据目前已确认的共识生成 Blueprint Lite。
 
-## v0.6 · Unified Research Node Editor（开发中）
+输出为 `research/brief/blueprint.html`，可以直接用浏览器打开。默认展示框架，点击章节标题展开正文与公式；未确认的信息不会被冒充为已达成的共识。
 
-本版本将 **Grilling 问题/回答、研究路线、实验运行、证据与反证、科研 Milestone 验收条件、SessionRef** 放进同一个带有**类型化端口和贝塞尔连接线**的可平移/缩放画布。保留经典 Canvas 与 SVG Dashboard 作为离线兼容入口。
+**4. 下次继续研究。** 重新打开同一个科研项目并显式加载 Skill：
 
-- 运行 python scripts/build_dashboard.py PROJECT_ROOT，然后打开 research/canvas/unified.html。经典 index.html 不变。
-- 支持一张图查看研究问题、用户自定义回答及补充说明、假设、实验/负结果、支持或反驳证据、科研 Milestone 和 Codex/DeepSeek 会话引用。
-- 由输出端口拖到目标输入端口可生成连线草案。浏览器**不会直接批准**；有真实本机服务时仍需预览、排队、在交互终端运行 local_editor.py approve 才能应用。离线模式仅导出草案。
-- 跨领域上下文连接单独保存在 research/canvas/context-links.json，仅代表来源与讨论关联，**不是新科研真值数据库**，也不会使证据自动通过审核。
-- 原有布局 JSON 可恢复并覆盖新访谈节点，用户可重新保存命名视图。输入不能越过归档/回收保护，不能自动改变科学结论。
-- v0.5 Multi-Harness 代码已整合到**v0.6 开发分支**供兼容测试；v0.5 PR #66 尚未合并 main，不能据此宣布 v0.5 正式发布。
+> 使用 research-navigator，读取此项目已有的研究状态与 Grilling 记录，从未完成的问题继续，不要重新初始化。
 
-详见 references/unified-canvas-v06.md 和 docs/roadmap/v0.6.md。本版本尚未合并/发布；实际 Codex/DeepSeek 桌面客户端交互仍需真实环境验收。
+### 两种使用方式
 
+| | Blueprint Lite | 完整科研工作台 |
+| --- | --- | --- |
+| 适用情况 | 选题、开题、短期研究方案 | 长期、多路线、多实验科研 |
+| 使用入口 | 自然对话 / Grilling | 自然对话 / Grilling，按需启用画布 |
+| 主要输出 | 独立 HTML 蓝图 | 当前主线、阶段化节点图、实验/证据及论文素材 |
+| 是否需要启动本机服务 | 否 | 只读浏览不需要；语义提案可选 |
+| 能否继续升级 | 使用相同项目和确认记录进入完整模式 | 可以继续维护蓝图 |
 
-## v0.6.1 development · Conversation-first Canvas lifecycle
+### 更多自然语言示例
 
-After explicit Skill activation, start or resume the user's research in chat. No HTML is required. Read `references/canvas-lifecycle-v061.md`. After a confirmed, persisted scientific or interview change (including normal mode), run `python scripts/canvas_lifecycle.py PROJECT_ROOT status`. With no filesystem access, explain the possible next action and provide commands; do not claim execution or persistence.
+| 想做的事情 | 可以这样对 Agent 说 |
+| --- | --- |
+| 开始选题 | 帮我比较这几个方向，优先考虑可验证性、算力和已有研究。 |
+| 文献与基线 | 先澄清现有方法和真正的知识缺口，不要凭空声称创新。 |
+| 实验设计 | 帮我明确 Baseline、评价指标、对照实验及停止条件。 |
+| 更新科研主线 | 根据最新确认的范围修订当前科研主线，并标出待复核内容。 |
+| 切换路线 | 比较两条路线的实际证据，保留失败记录，先预览修订影响。 |
+| 生成画布 | 基于当前研究状态生成统一科研画布。 |
+| 整理论文素材 | 和我确认最终 Claim 与里程碑，再提取对应证据和研究路径。 |
+| 查看帮助 | 使用 ask-research-navigator，介绍适合我当前阶段的工作流。 |
 
-- If `preview.should_offer` is true, explain `why_now` and the node/edge summary in plain language. Offer generate now, later, never proactively ask, or preview only. Record an actual presented offer with `offer --structure FINGERPRINT` (from preview). Do not run offer on every chat turn. Preview is read-only. Do not interrupt a pending scientific confirmation with an unrelated canvas choice.
-- After the user's actual choice, use `decide defer --structure FINGERPRINT --confirm`, `decide never --confirm`, or `generate --confirm`. Do not infer consent from an offered option, an async acknowledgement, or an actor flag. Explicit manual generation remains available regardless of preference. A separate explicit choice enables `decide on-change --confirm`; default is manual. `decide manual --confirm` disables automatic updates.
-- On committed changes, use `checkpoint` to apply the approved synchronous update policy (the update_project CLI already does this unless --no-dashboard). Check the returned freshness. On manual policy, report stale if relevant; offer refresh on request. Explicit `refresh --confirm` retries failure. A fresh no-op does not mean a new build occurred. Report actual output path, revision and counts, and tell the user to reload the browser. Do not claim browser refresh or background updates.
-- On independent sessions reload this Skill and the same root; read lifecycle status and interview status/next/handoff. Preserve Other/supplement, confirmed exits and all terminal-only scientific approvals. Do not restart completed Grilling. Lifecycle metadata never changes research truth.
+## 常用输出与命令
 
-## Blueprint Lite (v0.8 development)
+以下命令从源码或已安装的主 Skill 目录执行，`PROJECT_ROOT` 指实际科研项目目录。
 
-For lightweight use, activate the Skill, confirm research details through Grilling, then ask for “生成科研蓝图” or type `/blueprint` as a conversational request. Portable CLI: `python scripts/blueprint.py PROJECT_ROOT status|preview`; build with `python scripts/blueprint.py PROJECT_ROOT build --confirm`. Produces a standalone, collapsible, offline `research/brief/blueprint.html` without a Canvas or Bridge. See [workspace contract](references/research-workspace-v08.md). Actual installed-client slash command registration is not provided.
+| 操作 | 命令 | 输出 |
+| --- | --- | --- |
+| 生成/更新蓝图 | `python scripts/blueprint.py PROJECT_ROOT build --confirm` | `research/brief/blueprint.html` |
+| 查看当前科研主线 | `python scripts/research_brief.py PROJECT_ROOT markdown` | Markdown |
+| 生成/更新完整工作台 | `python scripts/canvas_lifecycle.py PROJECT_ROOT generate --confirm` | `research/canvas/unified.html`、`research/dashboard/index.html` |
+| 查看访谈状态 | `python scripts/interview.py PROJECT_ROOT status` | 当前访谈 |
+| 校验已有项目 | `python scripts/validate_state.py PROJECT_ROOT` | 状态校验报告 |
 
-## Final research lineage (v0.8 development)
+已存在的 HTML 是快照；研究内容更新后按需重新生成并重新打开浏览器。Canvas 的同步更新策略也可以在明确授权后启用。
 
-Use `python scripts/research_lineage.py PROJECT_ROOT preview --target CLAIM_ID --section contributions` and then `export` with the same selection, actual `--approval-digest DIGEST --confirm` after review. Creates `research/brief/paper-material.html`, a collapsed offline research route and evidence review package, not a scientifically validated manuscript. See the workspace contract.
+<details>
+<summary>进阶：最终科研路径与本机交互提案</summary>
+
+预览选定的实际 Claim/Milestone 与当前主线章节：
+
+```bash
+python scripts/research_lineage.py PROJECT_ROOT preview --target CLAIM_ID --section contributions
+```
+
+确认具体材料后使用相同选择与真实预览 digest：
+
+```bash
+python scripts/research_lineage.py PROJECT_ROOT export --target CLAIM_ID --section contributions --approval-digest DIGEST --confirm
+```
+
+输出 `research/brief/paper-material.html`。这是科研材料审查包，不是自动生成的科学结论或完整论文。
+
+需要在画布提出语义修改时，可运行 `python scripts/local_editor.py serve PROJECT_ROOT` 启动受保护的本机服务。浏览器只提交提案，真实修改仍需交互终端批准。参见 [本机安全说明](references/local-bridge-security.md)。
+
+</details>
+
+## 更新与跨 Harness 使用
+
+在原源码仓库中运行 `git switch main` 和 `git pull --ff-only`。安装器不会直接覆盖既有 Skill；先停止相关会话、备份并使用相同的 provider/scope 执行 `doctor`，预览 `uninstall`，再对未修改的受管理安装执行 `uninstall --apply` 与 `install --apply`。手工安装或编辑过的目录需备份并手动处理。不要删除科研项目中的 `research/`。
+
+在 Codex 和 DeepSeek 之间继续同一项目时，使用相同科研根目录，显式加载 Skill，读取既有状态/访谈记录。安装位置、Skill 发现、原生选择器能力取决于实际客户端配置；本工具不会自动同步对话历史。详见 [Harness 兼容协议](references/harnesses/contract.md)。
+
+## 科研记录、隐私与边界
+
+Research Navigator 保存和组织科研决策，而不代替科学验证。用户确认的假设不等于已经证实的结论；原始文献、实验配置和结果仍需独立检查。旧失败路线不被静默删除，画布布局不改变科学证据，HTML 不会直接批准科研状态写入。
+
+研究信息保存在指定项目的 `research/state/`、`research/interviews/` 等目录中，蓝图和画布是派生展示。建议版本控制与备份。HTML 即使折叠也包含原始信息；离线渲染不意味着 Agent 的模型请求也完全本地。分享或发送未发表科研资料前，请检查模型服务及客户端的数据策略。
+
+## 文档与开发
+
+| 主题 | 入口 |
+| --- | --- |
+| Agent 工作流 | [SKILL.md](SKILL.md) |
+| Grilling 访谈 | [持续访谈](references/interview-v041.md) · [选项与 Other](references/interview-v042.md) |
+| 画布 | [使用指南](references/canvas-guide.md) · [统一画布](references/unified-canvas-v06.md) |
+| 科研演化 | [回退、分支及重组](references/research-evolution-v07.md) |
+| 蓝图、科研主线、论文材料 | [工作台与文档协议](references/research-workspace-v08.md) |
+| 数学公式 | [离线富文本渲染](references/rich-text-math.md) |
+| CLI / 数据与安全 | [命令示例](references/cli-recipes.md) · [状态模型](references/state-schema.md) · [证据规则](references/evidence-policy.md) |
+| 版本及开发历史 | [CHANGELOG](CHANGELOG.md) · [历史开发记录](docs/development-history.md) · [Releases](https://github.com/dykuang/research-navigator/releases) |
+
+开发者可运行 `python -m unittest discover -s evals -p 'test_*.py' -v`。GitHub Actions 包含 Linux、Windows 和 Chromium 自动化回归；实际 Codex/DeepSeek 客户端与真实研究项目验收仍是独立工作，不应将合成测试当作科研验证。
+
+欢迎通过 [GitHub Issues](https://github.com/dykuang/research-navigator/issues) 反馈使用场景、安装问题或功能建议。
+
+MIT License · [LICENSE](LICENSE)
