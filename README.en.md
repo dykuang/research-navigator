@@ -21,7 +21,11 @@ Start with a conversation and an independent, collapsible HTML blueprint. Add a 
 
 The HTML views include offline MathML rendering of common LaTeX formulas and a safe subset of Markdown. Modern browser support is required.
 
-[Demo walkthrough](docs/demo.md): a 2:50 example of refining a mathematics research topic, checking literature gaps and generating a collapsible Blueprint Lite.
+## Demo: from an initial topic to a research blueprint
+
+**[▶ Watch the demo (2:50, MP4)](https://raw.githubusercontent.com/dykuang/research-navigator/main/research-navigator-demo-web.mp4)** · [Video file](research-navigator-demo-web.mp4) · [Walkthrough](docs/demo.md)
+
+Follow a mathematics research topic from candidate directions and constraints through literature-gap checks and Grilling to a collapsible Blueprint Lite. The video is a silent, web-optimized 720p MP4 (approximately 1.23 MB).
 
 ## Install
 

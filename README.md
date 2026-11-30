@@ -10,7 +10,9 @@ Research Navigator 是面向研究生、科研人员和导师的 **Agent Skill**
 
 ## 演示：从选题到科研蓝图
 
-[查看 2 分 50 秒演示的内容导览](docs/demo.md)。演示以数学系专项定题为例，比较候选方向、逐步确认约束、先检查文献再收敛知识缺口，最终生成可折叠的 Blueprint Lite。
+**[▶ 观看演示视频（2 分 50 秒，MP4）](https://raw.githubusercontent.com/dykuang/research-navigator/main/research-navigator-demo-web.mp4)** · [视频文件](research-navigator-demo-web.mp4) · [演示内容导览](docs/demo.md)
+
+演示以数学系专项定题为例，比较候选方向、逐步确认约束、先检查文献再收敛知识缺口，最终生成可折叠的 Blueprint Lite。视频为 720p 网页优化版（约 1.23 MB，无音轨）。
 
 ```mermaid
 flowchart LR

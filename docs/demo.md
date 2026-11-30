@@ -4,6 +4,8 @@
 
 本演示是 2 分 50 秒的数学系专项定题压缩回放（1280 × 720，无音轨）。它介绍 Research Navigator 如何将探索式对话转化为明确的科研计划，而不是展示真实研究结论已经成立。
 
+**[▶ 观看完整演示（MP4）](https://raw.githubusercontent.com/dykuang/research-navigator/main/research-navigator-demo-web.mp4)** · [查看视频文件](../research-navigator-demo-web.mp4)
+
 ## 演示过程
 
 | 大致阶段 | 内容 |
@@ -23,9 +25,3 @@
 > 使用 research-navigator，先通过 Grilling 帮我明确研究问题与研究计划；当共识足够时，建议生成一份 Blueprint Lite。
 
 在你明确同意生成后，打开 `research/brief/blueprint.html`。可以继续访谈并更新蓝图。
-
-## 视频文件
-
-视频尚未上传到公共仓库。这里保留内容导览，避免链接到未上传文件。维护者可将浏览器兼容的 MP4 上传到本仓库或使用 GitHub 附件，获得实际可访问的地址后，在 README 和本页加入播放链接。
-
-<!-- Maintainer: insert the verified GitHub video attachment URL here as a standalone line, or add a relative link only after committing the MP4. -->
