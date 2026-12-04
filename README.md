@@ -4,7 +4,7 @@
 
 [English](README.en.md) · [演示导览](docs/demo.md) · [快速安装](#安装) · [使用指南](#快速上手) · [版本记录](CHANGELOG.md)
 
-Research Navigator 是面向研究生、科研人员和导师的 **Agent Skill**。它通过多轮科研诘问（Grilling）帮助你明确研究问题、知识缺口、假设、实验设计和执行计划，并将已确认的信息保存在项目中，而不只留在聊天记录里。
+受 Matt Pocock 的 [grilling-with-docs](https://github.com/mattpocock/skills) 启发，Research Navigator 是面向研究生、科研人员和导师的 **Agent Skill**。它通过多轮科研诘问（Grilling）帮助你明确研究问题、知识缺口、假设、实验设计和执行计划，并将已确认的信息保存在项目中，而不只留在聊天记录里 。
 
 你可以只用它讨论选题、生成一份独立的研究蓝图；也可以随着研究深入，启用科研画布、管理竞争路线和证据，最终整理论文素材。无需在一开始搭建复杂的管理系统。
 
