@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Research Navigator · Hierarchical Workspace</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:#f1f5f9;color:#20354a}header{background:#18334b;color:white;padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}header a{color:#c6e8ff}button,input,select{font:inherit;padding:6px;border:1px solid #a9bbc9;border-radius:5px;background:white;color:#20354a}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}main{display:grid;grid-template-columns:240px minmax(0,1fr) 270px;height:calc(100vh - 90px)}aside{background:white;padding:12px;overflow:auto}#stage{position:relative;overflow:hidden;background-image:radial-gradient(#b9c8d6 1px,transparent 1px);background-size:20px 20px;touch-action:none}#world{position:absolute;transform-origin:0 0}svg{position:absolute;overflow:visible;pointer-events:none}.node{position:absolute;width:205px;height:110px;padding:9px;border:1px solid #8fa9bc;border-left:5px solid #528ca3;background:white;border-radius:7px;overflow:hidden;cursor:grab;user-select:none}.node.selected{outline:3px solid #387dba;z-index:2}.node.Group{border-left-color:#b58b47}.node.alias{border-style:dashed}.node.inactive{opacity:.65}.node.warn{border-left-color:#b45056}.node strong,.node small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.node small{margin-top:5px;color:#536b80}.tree button{display:block;width:100%;text-align:left;margin:3px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tree .selected{background:#d8eafa}#crumb{display:flex;gap:5px;flex-wrap:wrap;padding:6px;background:white}#notice{font-size:12px;min-height:24px;padding:4px 12px}pre{white-space:pre-wrap;overflow-wrap:anywhere}label{display:block;margin:10px 0 4px}select,input{max-width:100%}#inspector p{overflow-wrap:anywhere} @media(max-width:850px){main{grid-template-columns:160px minmax(0,1fr) 190px}}
+
+/* A compact Blender-inspired editor: type header, sockets, dark canvas. */
+:root{color-scheme:dark}body{background:#202329;color:#dce2ea}header{background:#272b32;border-bottom:1px solid #101217}aside{background:#292d35;border-right:1px solid #171a20}button,input,select,textarea{background:#353b45;color:#edf1f7;border:1px solid #505966;border-radius:4px}button:hover{background:#475262}header a{color:#a8cfff}#crumb{background:#282c33}#notice{background:#202329;color:#aebdce}#stage{background-color:#1c2026;background-image:radial-gradient(#404750 1px,transparent 1px)}.tree .selected{background:#3c5066}
+.node{padding:0;background:#303640;color:#e8edf3;border:1px solid #56616f;border-left:1px solid #56616f;border-radius:7px;overflow:visible;box-shadow:0 4px 12px #0006}.node.selected{outline:2px solid #ecae63;z-index:2}.node.Group{border-left:1px solid #56616f}.node.warn{border-color:#f08b8b}.node.alias{border-style:dashed}.node.draft{border-style:dashed}.node .node-head{height:25px;border-radius:6px 6px 0 0;padding:4px 9px;color:#fff;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--type-color)}.node .node-body{padding:6px 10px}.node strong{font-size:12px}.node small{color:#b5c1ce;font-size:10px}.node .node-body small{margin-top:5px}.node .node-foot{display:flex;justify-content:space-between;gap:4px;color:#b5c1ce;font-size:10px;margin-top:4px}.socket{position:absolute;top:48px;width:15px;height:15px;border-radius:50%;border:2px solid #14171b;background:#a7bdcf;padding:0;cursor:crosshair;z-index:3}.socket.in{left:-8px}.socket.out{right:-8px;background:#edbb79}.socket:hover,.socket.armed{box-shadow:0 0 0 3px #efb765}.node .socket:focus-visible{outline:2px solid #fff}.node .draft-badge{color:#f5c579}#palette{max-width:min(560px,90vw);background:#2b3039;color:#e8edf3;border:1px solid #556477;border-radius:8px;padding:16px}#palette::backdrop{background:#0006}#palette-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:45vh;overflow:auto;margin:10px 0}#palette-list button{text-align:left;padding:9px;border-left:4px solid var(--type-color)}#palette-search,#edit-title,#edit-desc,#edit-status{width:100%;padding:6px}#edit-desc{min-height:85px;resize:vertical}#link-list button{display:block;width:100%;text-align:left;margin:4px 0}#editor-help{font-size:11px;color:#aab7c7}#edge-labels text{font-size:10px;paint-order:stroke;stroke:#1c2026;stroke-width:4px;stroke-linejoin:round}#wire{pointer-events:none}#lines{width:1px;height:1px;left:0;top:0}
+
+/* Group cards are real compound nodes, not merely folders. */
+.node.Group .node-head{background:#77658e}.node.Group .node-body{background:linear-gradient(135deg,#34313d,#303640);border-radius:0 0 6px 6px}.node.Group .node-foot{color:#c6b6e0}.node.drop-target{outline:3px solid #8fdfa9!important;box-shadow:0 0 0 5px #71c99155,0 8px 18px #0007}.node.dragging{z-index:8;opacity:.83;cursor:grabbing}.group-hint{font-size:10px;color:#c8b8e5}.relation-row{border-bottom:1px solid #424b56;padding:7px 0;font-size:12px}.relation-row select{max-width:100%;font-size:11px}.relation-row small{display:block;color:#aab7c7}.relation-row button{font-size:11px}#edge-labels text{font-size:10px;stroke-width:3.5px}#lines .edge-wire{stroke-linecap:round;stroke-linejoin:round}#lines .edge-hit{pointer-events:stroke;cursor:pointer}#lines .edge-wire.edge-hover{stroke-width:3.2}#group-name{width:100%;padding:6px}
+
+.node .node-parameter{font-size:10px;color:#d7e2ef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:13px}.node .node-doc{font-size:10px;color:#9fc8ec;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:13px}.node .node-body{padding:5px 9px}.node .node-body small{margin-top:2px}.node .node-foot{margin-top:2px}.node .node-body .node-doc{margin-top:1px}.node{height:146px}.node .socket{top:66px}#content-edit textarea{display:block;width:100%;min-height:40px;resize:vertical;padding:6px}#content-edit label{font-size:12px}#document-list a{color:#a8cfff;overflow-wrap:anywhere}#document-list p{font-size:11px;margin:4px 0}.detail-note{color:#abb9c8;font-size:11px}#lines .reroute-handle{pointer-events:all;cursor:move;fill:#e1b57b;stroke:#23272d;stroke-width:2}
+
+#edge-editor{margin:10px 0;padding:10px;border:1px solid #d3a365;border-radius:6px;background:#34343a}#edge-editor h3{margin:0 0 8px}#edge-editor input,#edge-editor select,#edge-editor textarea{width:100%;padding:5px}#edge-editor textarea{min-height:60px;resize:vertical}#edge-editor button{margin:6px 3px 0 0}#edge-menu{position:fixed;z-index:100;background:#303640;border:1px solid #68778a;border-radius:6px;box-shadow:0 5px 20px #0008;padding:6px;min-width:196px;max-width:260px}#edge-menu button{display:block;text-align:left;width:100%;border:0;margin:2px 0}#edge-menu .danger,#edge-disconnect{color:#ffb3b3}#edge-menu-title{font-size:11px;color:#c7d1df;padding:4px 6px;overflow-wrap:anywhere}#lines .edge-wire.edge-selected{stroke:#f4d29c;stroke-width:3.3;stroke-opacity:1}#edge-labels text{pointer-events:all;cursor:pointer}#lines .endpoint-handle{pointer-events:all;cursor:grab;fill:#f3d09a;stroke:#1c2026;stroke-width:2.5}#undo-edge{color:#e1c18e}#edge-endpoints{font-size:12px;overflow-wrap:anywhere}#edge-tip{font-size:11px;color:#b6c1ce}
+</style></head><body>
+<header><strong>Hierarchical Research Workspace</strong><a href="unified.html">Unified editor</a><button id="add-node">+ Node (Shift+A)</button><button id="add">+ Group</button><button id="ref">+ Linked reference</button><label style="margin:0">Relation <select id="relation"></select></label><button id="auto-layout">Auto layout</button><button id="frame-all">Frame all</button><button id="fit">Reset camera</button><button id="undo-edge" disabled>Undo disconnect</button><button id="export">Export draft</button><button id="reset">Discard draft</button></header>
+<div id="crumb"></div><div id="notice" role="status"></div>
+<main><aside><strong>Project Explorer</strong><div id="tree" class="tree"></div></aside><section id="stage" aria-label="Infinite canvas"><div id="world"><svg id="lines"></svg><div id="nodes"></div></div></section><aside id="inspector"><strong>Inspector</strong><section id="edge-editor" hidden><h3>Selected relation</h3><div id="edge-endpoints"></div><p id="edge-tip"></p><div id="edge-fields"><label for="edge-type">Relation type</label><select id="edge-type"></select><label for="edge-label">Display label (optional)</label><input id="edge-label" maxlength="120"><label for="edge-rationale">Rationale / notes</label><textarea id="edge-rationale" maxlength="2000"></textarea><label for="edge-status">Planning status</label><select id="edge-status"></select><button id="edge-save">Apply edge properties</button><button id="edge-disconnect">Disconnect (Delete)</button><button id="edge-reverse">Reverse direction</button></div></section><div id="detail"></div><div id="group-edit" hidden><label for="group-name">Group name</label><input id="group-name" maxlength="200"><button id="group-rename">Rename group</button><p class="group-hint">Drop a node onto this group to move it inside. Double-click to enter. Deleting this group preserves its children.</p></div><div id="draft-edit" hidden><label for="edit-title">Title</label><input id="edit-title" maxlength="200"><label for="edit-desc">Description</label><textarea id="edit-desc" maxlength="20000"></textarea><label for="edit-status">Planning status</label><select id="edit-status"></select><button id="edit-save">Apply draft edit</button></div><section id="content-edit" hidden><h3>Node parameters</h3><p class="detail-note">Workspace annotations, not verified research findings. Shared references use the original node profile.</p><label for="node-summary">Key summary</label><textarea id="node-summary" maxlength="500"></textarea><div id="typed-fields"></div><label for="node-documents">Markdown paths (one per line, project-relative)</label><textarea id="node-documents"></textarea><button id="save-content">Apply parameters</button><div id="document-list"></div></section><h3>Organization</h3><label for="parent">Move selected node to</label><select id="parent"></select><button id="move">Move</button><button id="remove">Delete draft / ungroup / remove reference</button><h3>Relations</h3><div id="link-list"></div><button id="clear-route" disabled>Reset selected wire route</button><p class="detail-note">Double-click a wire to add a waypoint; drag the dot; right-click it to remove.</p><p>Draft nodes and links are editable and persist in the workspace after CLI apply. Canonical research content stays protected; use the unified editor and its approval process for scientific changes.</p><h3>Boundary relations</h3><div id="boundary"></div></aside></main>
+<div id="edge-menu" hidden role="menu"><div id="edge-menu-title"></div><button id="menu-edit" role="menuitem">Edit properties</button><button id="menu-reverse" role="menuitem">Reverse direction</button><button id="menu-disconnect" class="danger" role="menuitem">Disconnect · Delete</button><button id="menu-reset-route" role="menuitem">Reset wire route</button></div><dialog id="palette"><strong>Add research node</strong><p id="editor-help">Choose a type. Draft nodes are planning objects, not verified findings.</p><input id="palette-search" placeholder="Search node types"><div id="palette-list"></div><button id="palette-close">Cancel</button></dialog><script id="payload" type="application/json">__RN_HIERARCHY_JSON__</script>
+<script>
+"use strict";
+const payload=JSON.parse(document.getElementById("payload").textContent), graph=payload.graph;
+const original=JSON.stringify(payload.hierarchy);let doc=JSON.parse(original),scope=null,selected=null,dirty=false,armed=null;
+function normalize(){doc.draft_nodes ||= {};doc.draft_edges ||= {};doc.node_details ||= {};doc.layout ||= {};doc.wire_routes ||= {}}normalize();
+const canonical=new Map(graph.nodes.map(n=>[n.id,n])),$=id=>document.getElementById(id);
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const ids=()=>[...canonical.keys(),...Object.keys(doc.containers),...Object.keys(doc.draft_nodes)];
+const all=()=>[...ids(),...Object.keys(doc.references)];
+const parent=id=>own(doc.references,id)?doc.references[id].parent:(own(doc.parents,id)?doc.parents[id]:null);
+const info=id=>canonical.get(id)||(own(doc.draft_nodes,id)?{id,label:doc.draft_nodes[id].title,type:doc.draft_nodes[id].type,description:doc.draft_nodes[id].description,statuses:{planning_status:doc.draft_nodes[id].status},draft:true}:null)||(own(doc.containers,id)?{id,label:doc.containers[id],type:"Group",statuses:{}}:own(doc.references,id)?{...canonical.get(doc.references[id].target),id,alias:true}:null);
+const childMap=()=>{const m=new Map();for(const id of all()){const p=parent(id);if(!m.has(p))m.set(p,[]);m.get(p).push(id)}return m};
+const positions=new Map(), cameras=new Map();let camera={x:30,y:30,z:1},selectedWire=null,lastDisconnected=null,wireDragCancel=null;
+function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
+function button(txt,fn){const b=el("button",txt);b.onclick=fn;return b}
+function uid(prefix){return prefix+":"+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("")}
+function notice(msg){$("notice").textContent=msg||("Offline snapshot · research revision "+graph.project_revision+" · hierarchy revision "+doc.revision+(dirty?" · UNSAVED organization draft":""))}
+function transform(){$("world").style.transform="translate("+camera.x+"px,"+camera.y+"px) scale("+camera.z+")"}
+function enter(id){armed=null;selectedWire=null;hideEdgeMenu();if(id!==null&&!ids().includes(id))return;cameras.set(scope,{...camera});scope=id;selected=null;camera=cameras.get(scope)||{x:30,y:30,z:1};render()}
+function select(id,{keepWire=false}={}){selected=id;if(!keepWire){selectedWire=null;hideEdgeMenu()}renderInspector();for(const n of $("nodes").children)n.classList.toggle("selected",n.dataset.id===id);for(const n of $("tree").querySelectorAll("button"))n.classList.toggle("selected",n.dataset.id===id);syncEdgeSelection()}
+function ancestry(id){const seen=new Set();while(id!==null){if(seen.has(id))throw Error("Containment cycle");seen.add(id);id=parent(id)}return seen}
+function change(){dirty=true;armed=null;cleanView();if(selectedWire&&!edgeById(selectedWire))selectedWire=null;render()}
+function visible(id){while(id!==null){if(id===scope)return null;if(parent(id)===scope)return id;id=parent(id)}return null}
+const layoutKey=(level,id)=>JSON.stringify([level,id]);
+function pos(id){return positions.get(layoutKey(scope,id))}
+const profileId=id=>doc.references[id]?.target||id;
+const profile=id=>doc.node_details[profileId(id)]||{summary:"",fields:{},documents:[]};
+const fieldsFor=id=>payload.node_fields[info(id)?.type]||payload.node_fields.Note;
+function allowedPath(p){return p.length>0&&p.length<=500&&/\.md$/i.test(p)&&!/[\\\\:%?#<>"|*\x00-\x1f]/.test(p)&&p.split("/").every(v=>v&&v!=="."&&v!==".."&&!/[ .]$/.test(v))}
+function safeHref(p){return payload.document_base+p.split("/").map(encodeURIComponent).join("/")}
+function setPosition(id,p){positions.set(layoutKey(scope,id),p);doc.layout[id]={x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100}}
+function cleanView(){
+ const valid=new Set(all()),edgeIds=new Set([...graph.edges.map(e=>e.id),...Object.keys(doc.draft_edges)]);
+ for(const id of Object.keys(doc.layout))if(!valid.has(id))delete doc.layout[id];
+ for(const id of Object.keys(doc.node_details))if(!ids().includes(id))delete doc.node_details[id];
+ for(const [id,r] of Object.entries(doc.wire_routes))if(!edgeIds.has(id)||(r.scope!==null&&!ids().includes(r.scope)))delete doc.wire_routes[id]
+}
+// Keep user-positioned cards stable; reserve every default grid cell that
+// intersects an existing card (plus a small gap), then fill unused cells.
+function ensurePositions(children){
+ const occupied=new Set(),width=205,height=146,gap=12,dx=310,dy=210;
+ for(const id of children)if(!pos(id)&&doc.layout[id])positions.set(layoutKey(scope,id),{...doc.layout[id]});
+ function reserve(p){
+  for(let col=0;col<3;col++){
+   const x=col*dx;
+   if(x>=p.x+width+gap||x+width+gap<=p.x)continue;
+   const first=Math.max(0,Math.floor((p.y-height-gap)/dy));
+   const last=Math.ceil((p.y+height+gap)/dy);
+   for(let row=first;row<=last;row++){
+    const y=row*dy;
+    if(y<p.y+height+gap&&y+height+gap>p.y)occupied.add(row*3+col);
+   }
+  }
+ }
+ for(const id of children){const p=pos(id);if(p)reserve(p)}
+ let slot=0;
+ for(const id of children){
+  if(pos(id))continue;
+  while(occupied.has(slot))slot++;
+  const p={x:(slot%3)*dx,y:Math.floor(slot/3)*dy};
+  positions.set(layoutKey(scope,id),p);reserve(p);slot++;
+ }
+}
+function forgetPlacement(id,oldParent,newParent){
+ positions.delete(layoutKey(oldParent,id));
+ positions.delete(layoutKey(newParent,id));delete doc.layout[id];
+}
+function render(){const cm=childMap(), children=cm.get(scope)||[];ensurePositions(children);if(!children.includes(selected)&&selected!==null&&!all().includes(selected))selected=null;
+ $("crumb").replaceChildren(button("Project",()=>enter(null)));const chain=[];for(let p=scope;p!==null;p=parent(p))chain.unshift(p);for(const p of chain)$("crumb").append(button(info(p).label,()=>enter(p)));
+ $("tree").replaceChildren();const treeStack=[...(cm.get(null)||[])].reverse().map(id=>[id,0]);while(treeStack.length){const [id,d]=treeStack.pop(),n=info(id),kids=cm.get(id)||[];const b=button((kids.length?"▸ ":n.alias?"↗ ":"· ")+n.label,()=>{enter(parent(id));select(id)});b.dataset.id=id;b.style.paddingLeft=Math.min(100,d*12+5)+"px";b.title=n.label;b.ondblclick=()=>enter(id);$("tree").append(b);if(id===scope||chain.includes(id))for(const k of [...kids].reverse())treeStack.push([k,d+1])}
+ $("nodes").replaceChildren();children.forEach((id,i)=>{const n=info(id),p=pos(id),kids=cm.get(id)||[],s=n.statuses||{};const cls="node "+(n.type==="Group"?"Group ":"")+(n.alias?"alias ":"")+(n.draft?"draft ":"")+(s.lifecycle_status&&s.lifecycle_status!=="active"?"inactive ":"")+(s.impact_status==="needs-review"||s.workflow_status==="blocked"?"warn ":"");const card=el("div",undefined,cls);card.dataset.id=id;card.dataset.nodeType=n.type;card.tabIndex=0;card.style.left=p.x+"px";card.style.top=p.y+"px";const meta=payload.node_types[n.type]||[n.type,"·","#778596"];card.style.setProperty("--type-color",meta[2]);card.append(el("div",meta[1]+"  "+meta[0]+(n.alias?" · linked":""),"node-head"));const body=el("div",undefined,"node-body");body.append(el("strong",n.label),el("small",[s.planning_status,s.lifecycle_status,s.workflow_status,s.review_status].filter(Boolean).join(" · ")));const foot=el("div",undefined,"node-foot");foot.append(el("span",n.type==="Group"?(kids.length?kids.length+" children":"Empty · drop here"):(kids.length?kids.length+" children":"leaf")),el("span",n.draft?"DRAFT":n.alias?"LINKED":"",n.draft?"draft-badge":""));const details=profile(id);const summary=details.summary||n.description||"";if(summary){const row=el("div",summary,"node-parameter");row.title=summary;body.append(row)}const keys=fieldsFor(id).filter(f=>details.fields[f[0]]).slice(0,2);for(const [key,label] of keys){const row=el("div",label+": "+details.fields[key],"node-parameter");row.title=row.textContent;body.append(row)}if(details.documents.length){const row=el("div","▤ "+details.documents[0]+(details.documents.length>1?" +"+(details.documents.length-1):""),"node-doc");row.title=details.documents.join("\n");body.append(row)}body.append(foot);card.append(body);if(!n.alias){card.append(socket(id,"in"),socket(id,"out"))}card.onclick=e=>{if(!e.target.closest(".socket"))select(id)};card.ondblclick=()=>{if(!n.alias&&(kids.length||n.type==="Group"))enter(id);else select(id)};card.onkeydown=e=>{if(e.key==="Enter"){if(!n.alias&&(kids.length||n.type==="Group"))enter(id);else select(id)}};card.onpointerdown=e=>{if(e.button!==0||e.target.closest(".socket"))return;e.stopPropagation();select(id);const x=e.clientX,y=e.clientY,ox=p.x,oy=p.y;let moved=false,drop=null;card.setPointerCapture(e.pointerId);
+ card.onpointermove=ev=>{if(!moved&&Math.hypot(ev.clientX-x,ev.clientY-y)<6)return;moved=true;card.classList.add("dragging");p.x=ox+(ev.clientX-x)/camera.z;p.y=oy+(ev.clientY-y)/camera.z;card.style.left=p.x+"px";card.style.top=p.y+"px";drop=findDropGroup(id,ev.clientX,ev.clientY);highlightDrop(drop);draw(children)};
+ card.onpointerup=ev=>{card.onpointermove=null;card.classList.remove("dragging");highlightDrop(null);if(moved&&drop){p.x=ox;p.y=oy;moveNode(id,drop);notice("Moved into "+info(drop).label+" · double-click to enter")}else if(moved){setPosition(id,p);dirty=true;notice()}};
+ card.onpointercancel=()=>{card.onpointermove=null;card.classList.remove("dragging");highlightDrop(null);p.x=ox;p.y=oy;card.style.left=p.x+"px";card.style.top=p.y+"px";draw(children)}};$("nodes").append(card)});draw(children);transform();select(selected,{keepWire:true});notice()}
+function findDropGroup(id,x,y){
+ const candidates=[...$("nodes").children].filter(card=>card.dataset.id!==id&&own(doc.containers,card.dataset.id)&&!ancestry(card.dataset.id).has(id));
+ return candidates.reverse().find(card=>{const b=card.getBoundingClientRect();return x>b.left+8&&x<b.right-8&&y>b.top+8&&y<b.bottom-8})?.dataset.id||null
+}
+function highlightDrop(id){for(const card of $("nodes").children)card.classList.toggle("drop-target",card.dataset.id===id)}
+function moveNode(id,p){
+ if(!all().includes(id)||p!==null&&!ids().includes(p)||p&&ancestry(p).has(id)){notice("Cannot create a containment cycle");return false}
+ const old=parent(id);if(old===p)return false;
+ forgetPlacement(id,old,p);if(own(doc.references,id))doc.references[id].parent=p;else doc.parents[id]=p;
+ selected=null;change();return true
+}
+const NS="http://www.w3.org/2000/svg";
+function edgeById(id){return doc.draft_edges[id]?{...doc.draft_edges[id],id,draft:true}:graph.edges.find(e=>e.id===id)}
+function hideEdgeMenu(){$("edge-menu").hidden=true}
+function selectEdge(id,event){
+ if(!edgeById(id))return;selectedWire=id;select(null,{keepWire:true});
+ // The first click can reveal an endpoint handle directly under the cursor.
+ // Keep that newly revealed handle from stealing the second click of a
+ // double-click gesture. Rearm it once the pointer leaves its hit region.
+ if(event&&event.button===0)for(const dot of $("lines").querySelectorAll(".endpoint-handle")){
+  const b=dot.getBoundingClientRect(),pad=3;
+  if(event.clientX>=b.left-pad&&event.clientX<=b.right+pad&&event.clientY>=b.top-pad&&event.clientY<=b.bottom+pad){
+   dot.style.pointerEvents="none";dot.dataset.waitForExit="true"
+  }
+ }
+ notice("Relation selected · right-click for actions · Delete disconnects a draft relation")
+}
+document.addEventListener("pointermove",event=>{
+ for(const dot of $("lines").querySelectorAll('.endpoint-handle[data-wait-for-exit="true"]')){
+  const b=dot.getBoundingClientRect(),pad=3;
+  if(event.clientX<b.left-pad||event.clientX>b.right+pad||event.clientY<b.top-pad||event.clientY>b.bottom+pad){
+   dot.style.removeProperty("pointer-events");delete dot.dataset.waitForExit
+  }
+ }
+});
+function refreshEdgeEditor(){
+ const e=edgeById(selectedWire);$("edge-editor").hidden=!e;if(!e)return;
+ $("edge-endpoints").textContent=(info(e.from)?.label||e.from)+" → "+(info(e.to)?.label||e.to)+" · "+e.type;
+ const projected=visible(e.from)!==e.from||visible(e.to)!==e.to;
+ $("edge-tip").textContent=e.draft?(projected?"Projected draft: changes affect the original relation; enter its scope to reconnect endpoints.":"Draft planning relation. Drag either highlighted handle to reconnect or drop on empty canvas to disconnect."):"Canonical relation: view only; change through the existing approved research workflow.";
+ $("edge-fields").hidden=!e.draft;
+ if(e.draft){$("edge-type").value=e.type;$("edge-label").value=e.label||"";$("edge-rationale").value=e.rationale||"";$("edge-status").value=e.status||"created"}
+}
+function openEdgeMenu(id,event){
+ event.preventDefault();event.stopPropagation();selectEdge(id);const e=edgeById(id),menu=$("edge-menu");$("edge-menu-title").textContent=e.type+" · "+(e.draft?"draft":"canonical");$("menu-reverse").disabled=!e.draft;$("menu-disconnect").disabled=!e.draft;$("menu-reset-route").disabled=!(doc.wire_routes[id]?.scope===scope);menu.hidden=false;const r=menu.getBoundingClientRect();menu.style.left=Math.max(4,Math.min(event.clientX,window.innerWidth-r.width-4))+"px";menu.style.top=Math.max(4,Math.min(event.clientY,window.innerHeight-r.height-4))+"px"
+}
+function validEdgeChange(id,next){
+ if(next.from===next.to||!ids().includes(next.from)||!ids().includes(next.to)){notice("Invalid endpoints · relation unchanged");return false}
+ if(Object.entries(doc.draft_edges).some(([k,v])=>k!==id&&v.from===next.from&&v.to===next.to&&v.type===next.type)){notice("Duplicate relation · unchanged");return false}
+ return true
+}
+function disconnectEdge(id){
+ if(!own(doc.draft_edges,id)){notice("Canonical relation requires the approved research workflow");return}
+ lastDisconnected={id,edge:{...doc.draft_edges[id]},route:doc.wire_routes[id]?JSON.parse(JSON.stringify(doc.wire_routes[id])):null};
+ delete doc.draft_edges[id];delete doc.wire_routes[id];selectedWire=null;hideEdgeMenu();$("undo-edge").disabled=false;change();notice("Draft relation disconnected · Undo disconnect restores it")
+}
+function reverseEdge(id){
+ const e=doc.draft_edges[id];if(!e)return;const next={...e,from:e.to,to:e.from};if(!validEdgeChange(id,next))return;
+ doc.draft_edges[id]=next;delete doc.wire_routes[id];hideEdgeMenu();change()
+}
+function syncEdgeSelection(){
+ for(const line of $("lines").querySelectorAll(".edge-wire"))line.classList.toggle("edge-selected",line.dataset.edgeId===selectedWire);
+ $("lines").querySelector("#edge-handles")?.remove();const e=doc.draft_edges[selectedWire];if(!e||visible(e.from)!==e.from||visible(e.to)!==e.to)return;
+ const line=[...$("lines").querySelectorAll(".edge-wire")].find(p=>p.dataset.edgeId===selectedWire);if(!line)return;
+ const length=line.getTotalLength();if(length<1)return;const g=svg("g",{id:"edge-handles"});const offset=Math.min(19,length*.23);
+ for(const side of ["from","to"]){const point=line.getPointAtLength(side==="from"?offset:length-offset);const dot=svg("circle",{class:"endpoint-handle",cx:point.x,cy:point.y,r:7,"data-endpoint":side});const title=svg("title");title.textContent="Drag "+side+" endpoint to socket or empty canvas";dot.append(title);dot.onpointerdown=ev=>beginReconnect(ev,selectedWire,side);g.append(dot)}$("lines").append(g);
+ // A newly placed waypoint has priority if it overlaps an endpoint handle.
+ for(const dot of $("lines").querySelectorAll(".reroute-handle"))$("lines").append(dot)
+}
+function beginReconnect(ev,id,side){
+ if(ev.button!==0||!doc.draft_edges[id])return;ev.stopPropagation();ev.preventDefault();const e=doc.draft_edges[id],fixed=pos(side==="from"?e.to:e.from),start=worldPoint(ev);if(!fixed)return;let moved=false;const fixedPoint=side==="from"?[fixed.x-8,fixed.y+73]:[fixed.x+213,fixed.y+73];
+ const preview=svg("path",{id:"reconnect-preview",stroke:"#f1c584","stroke-width":2.5,fill:"none","stroke-dasharray":"5 3"});$("lines").append(preview);
+ function paint(p){const a=side==="from"?[p.x,p.y]:fixedPoint,b=side==="from"?fixedPoint:[p.x,p.y];preview.setAttribute("d",wirePath(...a,...b))}
+ paint(start);
+ function cleanup(){document.removeEventListener("pointermove",move);document.removeEventListener("pointerup",end);document.removeEventListener("pointercancel",cancel);preview.remove();wireDragCancel=null}
+ function move(event){const p=worldPoint(event);if(Math.hypot(event.clientX-ev.clientX,event.clientY-ev.clientY)>5)moved=true;paint(p)}
+ function cancel(){cleanup();notice("Reconnect cancelled")}
+ function end(event){cleanup();if(!moved)return;const hit=document.elementFromPoint(event.clientX,event.clientY),socket=hit?.closest("[data-socket]"),want=side==="from"?"out":"in";
+  if(socket){if(socket.dataset.socket!==want){notice("Drop on a "+want+" socket · unchanged");return}const next={...e,[side]:socket.dataset.id};if(!validEdgeChange(id,next))return;doc.draft_edges[id]=next;delete doc.wire_routes[id];change();notice("Relation reconnected");return}
+  if(hit&&$("stage").contains(hit)&&!hit.closest(".node,.edge-hit,.endpoint-handle,.reroute-handle")){disconnectEdge(id);return}notice("Reconnect cancelled · relation unchanged")
+ }
+ wireDragCancel=cancel;document.addEventListener("pointermove",move);document.addEventListener("pointerup",end);document.addEventListener("pointercancel",cancel);notice("Drag to a matching socket; empty canvas disconnects; Escape cancels")
+}
+for(const type of payload.draft_relations)$("edge-type").add(new Option(type,type));for(const status of payload.draft_status)$("edge-status").add(new Option(status,status));
+$("edge-save").onclick=()=>{const id=selectedWire,e=doc.draft_edges[id];if(!e)return;const next={...e,type:$("edge-type").value};for(const [key,value] of [["label",$("edge-label").value.trim()],["rationale",$("edge-rationale").value.trim()],["status",$("edge-status").value]]){if(value&&!(key==="status"&&value==="created"))next[key]=value;else delete next[key]}if(validEdgeChange(id,next)){doc.draft_edges[id]=next;change();notice("Draft relation properties updated")}};
+$("edge-disconnect").onclick=()=>disconnectEdge(selectedWire);
+$("edge-reverse").onclick=()=>reverseEdge(selectedWire);
+$("menu-edit").onclick=()=>{hideEdgeMenu();$("edge-editor").scrollIntoView({block:"nearest"});if(doc.draft_edges[selectedWire])$("edge-type").focus()};
+$("menu-reverse").onclick=()=>reverseEdge(selectedWire);
+$("menu-disconnect").onclick=()=>disconnectEdge(selectedWire);
+$("menu-reset-route").onclick=()=>{hideEdgeMenu();$("clear-route").click()};
+$("undo-edge").onclick=()=>{const item=lastDisconnected;if(!item)return;if(!validEdgeChange(item.id,item.edge))return;doc.draft_edges[item.id]=item.edge;if(item.route&&(item.route.scope===null||ids().includes(item.route.scope)))doc.wire_routes[item.id]=item.route;lastDisconnected=null;$("undo-edge").disabled=true;selectedWire=item.id;change();notice("Draft relation restored")};
+document.addEventListener("pointerdown",e=>{if(!e.target.closest("#edge-menu")&&!e.target.closest(".edge-hit,#edge-labels text"))hideEdgeMenu()});
+
+function svg(tag,attrs={}){const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e}
+function wirePath(x,y,tx,ty){const bend=Math.max(60,Math.abs(tx-x)*.45);return "M"+x+" "+y+" C"+(x+bend)+" "+y+" "+(tx-bend)+" "+ty+" "+tx+" "+ty}
+// Prefer gentle left-to-right curves. For backward or obstructed wires,
+// score rounded orthogonal corridors around cards; never change edge direction.
+function routeWire(a,b,index,lane){
+ const A=index.get(a),B=index.get(b),sx=A.x+213,sy=A.y+73,tx=B.x-8,ty=B.y+73;
+ const start=[sx,sy],end=[tx,ty],lead=23+Math.min(28,Math.abs(lane)*6),u=[sx+lead,sy],v=[tx-lead,ty];
+ const obstacles=[...index].map(([id,p])=>({id,l:p.x-(id===a||id===b?0:10),r:p.x+205+(id===a||id===b?0:10),t:p.y-(id===a||id===b?0:10),d:p.y+146+(id===a||id===b?0:10)}));
+ function hits(p,q,box){
+  // Axis-aligned slab clipping works for both straight and sampled curve segments.
+  let lo=0,hi=1;
+  for(const [i,min,max] of [[0,box.l,box.r],[1,box.t,box.d]]){
+   const delta=q[i]-p[i];
+   if(Math.abs(delta)<1e-8){if(p[i]<min||p[i]>max)return false;continue}
+   let x=(min-p[i])/delta,y=(max-p[i])/delta;if(x>y)[x,y]=[y,x];lo=Math.max(lo,x);hi=Math.min(hi,y);if(lo>hi)return false
+  }return true
+ }
+ function score(points){let crossings=0,length=0;for(let i=1;i<points.length;i++){const p=points[i-1],q=points[i];length+=Math.hypot(q[0]-p[0],q[1]-p[1]);for(const box of obstacles)if(hits(p,q,box))crossings++}return crossings*100000+length+points.length*5}
+ const spread=lane*12;
+ if(tx-sx>64){
+  const bend=Math.min(120,Math.max(28,(tx-sx)*.45)),c1=[sx+bend,sy+spread],c2=[tx-bend,ty+spread];
+  const sample=Array.from({length:25},(_,i)=>{const t=i/24,w=1-t;return [w*w*w*sx+3*w*w*t*c1[0]+3*w*t*t*c2[0]+t*t*t*tx,w*w*w*sy+3*w*w*t*c1[1]+3*w*t*t*c2[1]+t*t*t*ty]});
+  if(score(sample)<100000)return {d:"M"+start.join(" ")+" C"+c1.join(" ")+" "+c2.join(" ")+" "+end.join(" "),label:sample[12]}
+ }
+ const ys=new Set([sy,ty,(sy+ty)/2+spread,Math.min(A.y,B.y)-30-Math.abs(spread),Math.max(A.y,B.y)+176+Math.abs(spread)]);
+ const xs=new Set([(u[0]+v[0])/2+spread]);
+ for(const box of obstacles){ys.add(box.t-20-Math.abs(spread));ys.add(box.d+20+Math.abs(spread));xs.add(box.l-20-Math.abs(spread));xs.add(box.r+20+Math.abs(spread))}
+ // Bound candidate count for large views; use nearest useful corridors plus outer lanes.
+ function shortlist(values,mid){return [...values].sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid)).slice(0,32)}
+ let best=null,cost=Infinity;
+ function consider(raw){const points=raw.filter((p,i)=>i===0||p[0]!==raw[i-1][0]||p[1]!==raw[i-1][1]);const value=score(points);if(value<cost){cost=value;best=points}}
+ for(const y of shortlist(ys,(sy+ty)/2))consider([start,u,[u[0],y],[v[0],y],v,end]);
+ for(const x of shortlist(xs,(sx+tx)/2))consider([start,u,[x,sy],[x,ty],v,end]);
+ // Route with a second vertical corridor if a simple lane is obstructed.
+ if(cost>=100000){const yList=shortlist(ys,(sy+ty)/2).slice(0,12),xList=shortlist(xs,(sx+tx)/2).slice(0,12);for(const x of xList)for(const y of yList){consider([start,u,[u[0],y],[x,y],[x,ty],v,end]);consider([start,u,[x,sy],[x,y],[v[0],y],v,end])}}
+ const p=best||[start,u,v,end];let d="M"+p[0].join(" "),label=[(sx+tx)/2,(sy+ty)/2],longest=0;
+ for(let i=1;i<p.length;i++){const q=p[i],prev=p[i-1],len=Math.hypot(q[0]-prev[0],q[1]-prev[1]);if(i>1&&i<p.length-1&&len>longest){longest=len;label=[(q[0]+prev[0])/2,(q[1]+prev[1])/2]}if(i===p.length-1){d+=" L"+q.join(" ");break}const next=p[i+1],after=Math.hypot(next[0]-q[0],next[1]-q[1]),radius=Math.min(18,len/2,after/2);if(!radius){d+=" L"+q.join(" ");continue}const before=[q[0]+(prev[0]-q[0])*radius/len,q[1]+(prev[1]-q[1])*radius/len],out=[q[0]+(next[0]-q[0])*radius/after,q[1]+(next[1]-q[1])*radius/after];d+=" L"+before.join(" ")+" Q"+q.join(" ")+" "+out.join(" ")}
+ return {d,label}
+}
+function worldPoint(e){const r=$("stage").getBoundingClientRect();return {x:Math.round((e.clientX-r.left-camera.x)/camera.z),y:Math.round((e.clientY-r.top-camera.y)/camera.z)}}
+function manualWire(a,b,index,points){
+ const A=index.get(a),B=index.get(b),start=[A.x+213,A.y+73],end=[B.x-8,B.y+73],p=[start,...points.map(v=>[v.x,v.y]),end];let d="M"+start.join(" ");
+ for(let i=1;i<p.length;i++){const q=p[i],prev=p[i-1];if(i===p.length-1){d+=" L"+q.join(" ");break}const next=p[i+1],l=Math.hypot(q[0]-prev[0],q[1]-prev[1]),n=Math.hypot(next[0]-q[0],next[1]-q[1]),r=Math.min(18,l/2,n/2);if(!r){d+=" L"+q.join(" ");continue}d+=" L"+[q[0]+(prev[0]-q[0])*r/l,q[1]+(prev[1]-q[1])*r/l].join(" ")+" Q"+q.join(" ")+" "+[q[0]+(next[0]-q[0])*r/n,q[1]+(next[1]-q[1])*r/n].join(" ")}
+ return {d,label:p[Math.floor(p.length/2)]}
+}
+function draw(children){
+ const lines=$("lines");lines.replaceChildren();$("boundary").replaceChildren();
+ const defs=svg("defs"), marker=svg("marker",{id:"arrow",markerWidth:6,markerHeight:6,refX:6,refY:3,orient:"auto",markerUnits:"userSpaceOnUse"});marker.append(svg("path",{d:"M0,0 L6,3 L0,6 Z",fill:"context-stroke"}));defs.append(marker);lines.append(defs);
+ const index=new Map(children.map(id=>[id,pos(id)])), labels=svg("g",{id:"edge-labels"});
+ const edges=[...graph.edges,...Object.entries(doc.draft_edges).map(([id,e])=>({...e,id,draft:true}))],pairs=new Map();
+ for(const e of edges){const a=visible(e.from),b=visible(e.to);if(a&&b&&a!==b&&index.has(a)&&index.has(b)){const key=JSON.stringify([a,b]);if(!pairs.has(key))pairs.set(key,[]);pairs.get(key).push({e,a,b})}else if(Boolean(a)!==Boolean(b))$("boundary").append(el("p",(info(e.from)?.label||e.from)+" "+e.type+" → "+(info(e.to)?.label||e.to)+(e.draft?" (draft)":"")))}
+ for(const group of pairs.values())group.forEach(({e,a,b},i)=>{
+  const lane=i-(group.length-1)/2,manual=doc.wire_routes[e.id],route=manual&&manual.scope===scope?manualWire(a,b,index,manual.points):routeWire(a,b,index,lane);
+  const projected=a!==e.from||b!==e.to,color=e.draft?"#d9a86a":e.type==="contradicts"?"#e08792":e.type==="supports"?"#8ec4a1":"#8ca9c3";
+  const line=svg("path",{class:"edge-wire",d:route.d,stroke:color,"stroke-width":1.8,fill:"none","marker-end":"url(#arrow)","data-relation":e.type,"data-edge-id":e.id||"","data-projected":String(projected),"data-manual":String(Boolean(manual&&manual.scope===scope))});
+  if(e.draft)line.setAttribute("stroke-dasharray","6 4");else if(projected)line.setAttribute("stroke-opacity",".72");
+  const title=svg("title");title.textContent=(info(e.from)?.label||e.from)+" "+e.type+" → "+(info(e.to)?.label||e.to)+(projected?" (projected)":"");line.append(title);lines.append(line);
+  const hit=svg("path",{class:"edge-hit",d:route.d,stroke:"transparent","stroke-width":12,fill:"none","data-hit-edge":e.id||""});const ht=svg("title");ht.textContent=title.textContent;hit.append(ht);hit.onpointerenter=()=>line.classList.add("edge-hover");hit.onpointerleave=()=>line.classList.remove("edge-hover");hit.onpointerdown=ev=>ev.stopPropagation();hit.onclick=ev=>{ev.stopPropagation();hideEdgeMenu();selectEdge(e.id,ev)};hit.oncontextmenu=ev=>openEdgeMenu(e.id,ev);lines.append(hit);hit.ondblclick=ev=>{ev.stopPropagation();if(!e.id)return;const point=worldPoint(ev);const prior=doc.wire_routes[e.id];const points=prior&&prior.scope===scope?[...prior.points]:[];if(points.length>=12){notice("Maximum 12 waypoints per wire");return}points.push(point);doc.wire_routes[e.id]={scope,points};selectedWire=e.id;$("clear-route").disabled=false;dirty=true;draw(children);notice("Wire waypoint added · drag to adjust, right-click to remove")};if(manual&&manual.scope===scope)manual.points.forEach((p,i)=>{const dot=svg("circle",{class:"reroute-handle",cx:p.x,cy:p.y,r:6,"data-waypoint":i});dot.onpointerdown=ev=>{ev.stopPropagation();ev.preventDefault();dot.setPointerCapture(ev.pointerId);dot.onpointermove=move=>{const point=worldPoint(move);manual.points[i]=point;dot.setAttribute("cx",point.x);dot.setAttribute("cy",point.y);const updated=manualWire(a,b,index,manual.points);line.setAttribute("d",updated.d);hit.setAttribute("d",updated.d)};dot.onpointerup=dot.onpointercancel=()=>{dot.onpointermove=null;dirty=true;draw(children);notice()}};dot.oncontextmenu=ev=>{ev.preventDefault();ev.stopPropagation();manual.points.splice(i,1);if(!manual.points.length)delete doc.wire_routes[e.id];dirty=true;draw(children);notice()};lines.append(dot)});
+  const label=svg("text",{x:route.label[0],y:route.label[1]-7+lane*11,fill:color,"text-anchor":"middle"});label.textContent=(e.label||e.type)+(projected?" ↳":"")+(e.draft?" · draft":"");label.setAttribute("data-label-edge",e.id||"");label.onpointerdown=ev=>ev.stopPropagation();label.onclick=ev=>{ev.stopPropagation();selectEdge(e.id,ev)};label.oncontextmenu=ev=>openEdgeMenu(e.id,ev);labels.append(label)
+ });
+ lines.append(labels);syncEdgeSelection()
+}
+function connect(from,to){
+ if(from===to){armed=null;notice("Cannot link a node to itself");return}
+ const type=$("relation").value;
+ if(Object.values(doc.draft_edges).some(e=>e.from===from&&e.to===to&&e.type===type)){armed=null;notice("Draft link already exists");return}
+ doc.draft_edges[uid("draft-link")]={from,to,type};change();select(from)
+}
+function socket(id,side){
+ const b=el("button",undefined,"socket "+side);b.type="button";b.dataset.socket=side;b.dataset.id=id;b.title=(side==="out"?"Output: drag to input":"Input: receive draft relation");b.setAttribute("aria-label",b.title);
+ b.onclick=e=>{e.stopPropagation();if(side==="out"){armed=id;notice("Select or drag to a target input socket");b.classList.add("armed")}else if(armed)connect(armed,id)};
+ b.onpointerdown=e=>{e.stopPropagation();if(side!=="out"||e.button!==0)return;e.preventDefault();armed=id;const p=pos(id),startX=p.x+213,startY=p.y+73;const line=svg("path",{id:"wire",stroke:"#edbb79","stroke-width":2,fill:"none",d:wirePath(startX,startY,startX,startY)});$("lines").append(line);const move=ev=>{const r=$("stage").getBoundingClientRect();line.setAttribute("d",wirePath(startX,startY,(ev.clientX-r.left-camera.x)/camera.z,(ev.clientY-r.top-camera.y)/camera.z))};const end=ev=>{document.removeEventListener("pointermove",move);document.removeEventListener("pointerup",end);document.removeEventListener("pointercancel",cancel);line.remove();const target=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-socket="in"]');if(target)connect(id,target.dataset.id);else notice("Select a target input socket")};const cancel=()=>{document.removeEventListener("pointermove",move);document.removeEventListener("pointerup",end);document.removeEventListener("pointercancel",cancel);line.remove();armed=null};document.addEventListener("pointermove",move);document.addEventListener("pointerup",end);document.addEventListener("pointercancel",cancel)};
+ return b
+}
+function renderContent(){
+ const id=selected&&profileId(selected);$("content-edit").hidden=!id;
+ if(!id)return;const p=profile(id);$("node-summary").value=p.summary;$("node-documents").value=p.documents.join("\n");$("typed-fields").replaceChildren();for(const [key,label,placeholder] of fieldsFor(id)){const l=el("label",label);l.htmlFor="field-"+key;const t=el("textarea");t.id="field-"+key;t.dataset.field=key;t.maxLength=2000;t.placeholder=placeholder;t.value=p.fields[key]||"";$("typed-fields").append(l,t)}
+ const files=$("document-list");files.replaceChildren();for(const file of p.documents){const row=el("p");if(payload.document_refs[file]==="available"){const a=el("a",file);a.href=safeHref(file);a.target="_blank";a.rel="noopener noreferrer";row.append(a)}else row.textContent=file+" · "+(payload.document_refs[file]||"not checked until rebuild");files.append(row)}
+}
+$("save-content").onclick=()=>{if(!selected)return;const id=profileId(selected),documents=[...new Set($("node-documents").value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean))];if(documents.length>8||documents.some(p=>!allowedPath(p))){notice("Use up to 8 safe project-relative .md paths");return}const fields={};for(const input of $("typed-fields").querySelectorAll("textarea"))if(input.value.trim())fields[input.dataset.field]=input.value.trim();doc.node_details[id]={summary:$("node-summary").value.trim(),fields,documents};change()};
+function renderInspector(){refreshEdgeEditor();renderContent();$("clear-route").disabled=!(selectedWire&&doc.wire_routes[selectedWire]?.scope===scope);const d=$("detail");d.replaceChildren();const n=selected===null?null:info(selected);if(n){d.append(el("h3",n.label),el("p",n.type+" · "+(n.alias?doc.references[selected].target:selected)),el("pre",JSON.stringify(n.statuses||{},null,2)),el("p",n.description||""));}else d.append(el("p","Select a node"));const group=selected&&own(doc.containers,selected);$("group-edit").hidden=!group;if(group)$("group-name").value=doc.containers[selected];const draft=selected&&doc.draft_nodes[selected];$("draft-edit").hidden=!draft;if(draft){$("edit-title").value=draft.title;$("edit-desc").value=draft.description;$("edit-status").value=draft.status}const linkList=$("link-list");linkList.replaceChildren();if(selected){for(const [id,e] of Object.entries(doc.draft_edges)){if(e.from!==selected&&e.to!==selected&&visible(e.from)!==selected&&visible(e.to)!==selected)continue;const row=el("div",undefined,"relation-row");row.append(el("small",(e.from===selected||e.to===selected?"Direct draft":"Projected draft")+" · "+(info(e.from)?.label||e.from)+" → "+(info(e.to)?.label||e.to)));const kind=el("select");kind.setAttribute("aria-label","Edit draft relation type");kind.dataset.edge=id;for(const type of payload.draft_relations)kind.add(new Option(type,type));kind.value=e.type;kind.onchange=()=>{if(Object.entries(doc.draft_edges).some(([other,v])=>other!==id&&v.from===e.from&&v.to===e.to&&v.type===kind.value)){kind.value=e.type;notice("Draft relation already exists");return}e.type=kind.value;change()};row.append(kind,button("× Remove draft link",()=>disconnectEdge(id)));linkList.append(row)}
+ for(const e of graph.edges){if(e.from!==selected&&e.to!==selected&&visible(e.from)!==selected&&visible(e.to)!==selected)continue;const row=el("div",undefined,"relation-row");row.append(el("span",e.type+" · "+(info(e.from)?.label||e.from)+" → "+(info(e.to)?.label||e.to)),el("small","Canonical relation · read-only here"));linkList.append(row)}}const choices=$("parent");choices.replaceChildren(new Option("Project root",""));for(const id of ids()){if(id!==selected&&!(selected&&ancestry(id).has(selected)))choices.add(new Option(info(id).label,id))}choices.value=selected?(parent(selected)||""):"";$("move").disabled=!n;$("remove").disabled=!n||(!n.alias&&!n.draft&&!own(doc.containers,selected));$("ref").disabled=!n||(!canonical.has(selected)&&!n.alias)}
+$("add").onclick=()=>{const label=prompt("Group title");if(!label||!label.trim()||label.trim().length>200)return;const id=uid("group");doc.containers[id]=label.trim();doc.parents[id]=scope;selected=id;change()};
+$("ref").onclick=()=>{if(!selected)return;const target=canonical.has(selected)?selected:doc.references[selected]?.target;if(!target)return;const id=uid("ref");doc.references[id]={target,parent:scope};selected=id;change()};
+$("move").onclick=()=>{if(selected)moveNode(selected,$("parent").value||null)};
+$("remove").onclick=()=>{if(!selected)return;if(own(doc.references,selected))delete doc.references[selected];else if(own(doc.draft_nodes,selected)){if(!confirm("Delete this draft node and its draft links? Children move to its parent."))return;const p=parent(selected);for(const child of all().filter(id=>parent(id)===selected)){forgetPlacement(child,selected,p);if(own(doc.references,child))doc.references[child].parent=p;else doc.parents[child]=p}for(const [id,e] of Object.entries(doc.draft_edges))if(e.from===selected||e.to===selected)delete doc.draft_edges[id];delete doc.draft_nodes[selected];delete doc.parents[selected]}else if(own(doc.containers,selected)){const children=all().filter(id=>parent(id)===selected),p=parent(selected);if(!confirm("Ungroup "+info(selected).label+"? "+children.length+" children will be kept; explicit draft links on the group will be removed."))return;for(const child of children){forgetPlacement(child,selected,p);if(own(doc.references,child))doc.references[child].parent=p;else doc.parents[child]=p}for(const [id,e] of Object.entries(doc.draft_edges))if(e.from===selected||e.to===selected)delete doc.draft_edges[id];delete doc.containers[selected];delete doc.parents[selected]}else return;positions.delete(layoutKey(scope,selected));cameras.delete(selected);selected=null;change()};
+$("export").onclick=()=>{cleanView();const url=URL.createObjectURL(new Blob([JSON.stringify({hierarchy:doc,research_revision:graph.project_revision},null,2)],{type:"application/json"}));const a=el("a");a.href=url;a.download="hierarchy-draft.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notice("Draft exported; apply in terminal with workspace_hierarchy.py ROOT apply --candidate FILE")};
+$("reset").onclick=()=>{if(dirty&&!confirm("Discard organization draft?"))return;doc=JSON.parse(original);normalize();dirty=false;armed=null;selectedWire=null;lastDisconnected=null;$("undo-edge").disabled=true;hideEdgeMenu();positions.clear();cameras.clear();scope=null;selected=null;camera={x:30,y:30,z:1};render()};
+$("fit").onclick=()=>{camera={x:30,y:30,z:1};transform()};
+$("clear-route").onclick=()=>{if(selectedWire&&doc.wire_routes[selectedWire]?.scope===scope){delete doc.wire_routes[selectedWire];change()}};
+$("frame-all").onclick=()=>{const nodes=childMap().get(scope)||[];if(!nodes.length)return;const p=nodes.map(pos),left=Math.min(...p.map(v=>v.x)),top=Math.min(...p.map(v=>v.y)),right=Math.max(...p.map(v=>v.x+205)),bottom=Math.max(...p.map(v=>v.y+146)),r=$("stage").getBoundingClientRect(),z=Math.min(1,Math.max(.15,Math.min((r.width-60)/(right-left),(r.height-60)/(bottom-top))));camera={x:(r.width-(right-left)*z)/2-left*z,y:(r.height-(bottom-top)*z)/2-top*z,z};transform()};
+$("auto-layout").onclick=()=>{
+ const children=childMap().get(scope)||[],set=new Set(children),incoming=new Map(children.map(id=>[id,0])),out=new Map(children.map(id=>[id,new Set()])),rank=new Map(children.map(id=>[id,0]));
+ for(const e of [...graph.edges,...Object.values(doc.draft_edges)]){const a=visible(e.from),b=visible(e.to);if(!a||!b||a===b||!set.has(a)||!set.has(b)||out.get(a).has(b))continue;out.get(a).add(b);incoming.set(b,incoming.get(b)+1)}
+ const ready=children.filter(id=>incoming.get(id)===0);for(let i=0;i<ready.length;i++){const a=ready[i];for(const b of out.get(a)){rank.set(b,Math.max(rank.get(b),rank.get(a)+1));incoming.set(b,incoming.get(b)-1);if(incoming.get(b)===0)ready.push(b)}}
+ // Cyclic/isolated nodes remain deterministic; layout never changes relations.
+ const rows=new Map();for(const id of children){const col=Math.min(12,rank.get(id)),row=rows.get(col)||0;rows.set(col,row+1);setPosition(id,{x:col*310,y:row*210})}
+ dirty=true;render();notice("Auto layout applied to this subgraph · export to persist")
+};
+$("stage").onwheel=e=>{e.preventDefault();const r=$("stage").getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,z=Math.min(4,Math.max(.15,camera.z*Math.exp(-e.deltaY*.001)));camera.x=x-(x-camera.x)*z/camera.z;camera.y=y-(y-camera.y)*z/camera.z;camera.z=z;transform()};
+$("stage").onpointerdown=e=>{if(e.button!==0)return;const x=e.clientX,y=e.clientY,ox=camera.x,oy=camera.y;$("stage").setPointerCapture(e.pointerId);$("stage").onpointermove=ev=>{camera.x=ox+ev.clientX-x;camera.y=oy+ev.clientY-y;transform()};$("stage").onpointerup=$("stage").onpointercancel=()=>{$("stage").onpointermove=null}};
+for(const type of payload.draft_relations)$("relation").add(new Option(type,type));
+for(const status of payload.draft_status)$("edit-status").add(new Option(status,status));
+function createDraft(type){if(type==="Group"){const id=uid("group");doc.containers[id]="Group";doc.parents[id]=scope;selected=id;$("palette").close();change();$("group-name").focus();$("group-name").select();return}const id=uid("draft");doc.draft_nodes[id]={type,title:payload.node_types[type][0],description:"",status:"created"};doc.parents[id]=scope;selected=id;$("palette").close();change();$("edit-title").focus();$("edit-title").select()}
+function palette(){const query=$("palette-search").value.toLowerCase();$("palette-list").replaceChildren();for(const type of ["Group",...payload.draft_types]){const meta=payload.node_types[type];if(!(type+" "+meta[0]).toLowerCase().includes(query))continue;const b=button(meta[1]+"  "+meta[0],()=>createDraft(type));b.style.setProperty("--type-color",meta[2]);b.dataset.type=type;$("palette-list").append(b)}}
+$("add-node").onclick=()=>{$("palette-search").value="";palette();$("palette").showModal();$("palette-search").focus()};$("palette-search").oninput=palette;$("palette-close").onclick=()=>$("palette").close();
+$("group-rename").onclick=()=>{if(!own(doc.containers,selected))return;const label=$("group-name").value.trim();if(!label)return;doc.containers[selected]=label;change()};
+$("edit-save").onclick=()=>{if(!own(doc.draft_nodes,selected))return;const title=$("edit-title").value.trim();if(!title)return;Object.assign(doc.draft_nodes[selected],{title,description:$("edit-desc").value,status:$("edit-status").value});change()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(wireDragCancel)wireDragCancel();hideEdgeMenu();armed=null;notice();return}if(e.target.closest("input,textarea,select,dialog"))return;if(e.shiftKey&&e.key.toLowerCase()==="a"){e.preventDefault();$("add-node").click()}else if(e.key==="Delete"){if(selectedWire){e.preventDefault();disconnectEdge(selectedWire)}else if(!$("remove").disabled){e.preventDefault();$("remove").click()}}});
+$("stage").addEventListener("contextmenu",e=>{if(!e.defaultPrevented&&!e.target.closest(".node,.edge-hit,#edge-labels,.reroute-handle,.endpoint-handle")){e.preventDefault();$("add-node").click()}});
+window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
+render();
+</script></body></html>
