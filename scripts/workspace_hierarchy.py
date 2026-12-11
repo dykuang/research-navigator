@@ -118,7 +118,7 @@ def validate(doc, graph):
         if not ok:
             raise ResearchError(msg)
     require(isinstance(doc, dict) and set(empty(None)) <= set(doc)
-            and not set(doc) - set(empty(None)) - {"draft_nodes", "draft_edges", "node_details", "layout", "wire_routes"}, "Invalid hierarchy fields")
+            and not set(doc) - set(empty(None)) - {"draft_nodes", "draft_edges", "node_details", "layout", "wire_routes", "cameras"}, "Invalid hierarchy fields")
     require(doc["schema_version"] == SCHEMA and doc["project_id"] == graph["project_id"], "Hierarchy schema/project mismatch")
     require(type(doc["revision"]) is int and doc["revision"] >= 0, "Invalid hierarchy revision")
     groups, parents, refs = (doc[k] for k in ("containers", "parents", "references"))
@@ -156,8 +156,9 @@ def validate(doc, graph):
     details = doc.get("node_details", {})
     layout = doc.get("layout", {})
     routes = doc.get("wire_routes", {})
-    require(all(isinstance(x, dict) for x in (details, layout, routes)), "Invalid workspace view collections")
-    require(sum(map(len, (groups, parents, refs, drafts, links, details, layout, routes))) <= MAX_ROWS, "Hierarchy too large")
+    cameras = doc.get("cameras", {})
+    require(all(isinstance(x, dict) for x in (details, layout, routes, cameras)), "Invalid workspace view collections")
+    require(sum(map(len, (groups, parents, refs, drafts, links, details, layout, routes, cameras))) <= MAX_ROWS, "Hierarchy too large")
     types = {n["id"]: n.get("type", "Note") for n in graph["nodes"]}
     types.update({i:n["type"] for i,n in drafts.items()})
     types.update({i:"Group" for i in groups})
@@ -178,6 +179,11 @@ def validate(doc, graph):
     for ident, p in layout.items():
         require(ident in owners or ident in refs, "Unknown layout placement")
         require(point(p), "Invalid layout coordinate")
+    for scope, camera in cameras.items():
+        require(scope == "root" or scope in owners, "Unknown camera scope")
+        require(isinstance(camera, dict) and set(camera) == {"x","y","z"}, "Invalid camera")
+        require(point({"x":camera["x"],"y":camera["y"]}) and type(camera["z"]) in (int,float)
+                and math.isfinite(camera["z"]) and .15 <= camera["z"] <= 4, "Invalid camera coordinates")
     edge_ids = {e["id"] for e in graph["edges"] if isinstance(e.get("id"),str)} | set(links)
     for ident, route in routes.items():
         require(ident in edge_ids, "Unknown wire route")
