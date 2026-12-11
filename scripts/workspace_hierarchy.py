@@ -12,6 +12,42 @@ MAX_ROWS = 20000
 MAX_DEPTH = 64
 GROUP = re.compile(r"group:[a-f0-9]{32}")
 REF = re.compile(r"ref:[a-f0-9]{32}")
+DRAFT = re.compile(r"draft:[a-f0-9]{32}")
+LINK = re.compile(r"draft-link:[a-f0-9]{32}")
+# Planning types do not extend canonical research/state types.
+NODE_TYPES = {
+    "ResearchQuestion": ("Research question", "?", "#547cbe"),
+    "PriorWork": ("Prior work", "L", "#8673bc"),
+    "Hypothesis": ("Hypothesis", "H", "#7b6cb5"),
+    "Idea": ("Idea", "I", "#b17c42"),
+    "Method": ("Solution / method", "M", "#b17c42"),
+    "ExperimentPath": ("Validation plan", "V", "#318e91"),
+    "Experiment": ("Experiment", "X", "#318e91"),
+    "ExperimentRun": ("Experiment record", "R", "#318e91"),
+    "DatasetOrMaterial": ("Dataset", "D", "#527aab"),
+    "Baseline": ("Baseline", "B", "#8673bc"),
+    "Source": ("Source", "S", "#8673bc"),
+    "EvidenceLink": ("Evidence", "E", "#51976d"),
+    "Result": ("Result", "R", "#51976d"),
+    "Claim": ("Claim", "C", "#51976d"),
+    "Task": ("Task", "T", "#a19b55"),
+    "Milestone": ("Milestone", "★", "#a19b55"),
+    "Risk": ("Risk", "!", "#ad6270"),
+    "Artifact": ("Artifact", "A", "#527aab"),
+    "Note": ("Note", "N", "#778596"),
+    "Group": ("Group", "▣", "#778596"),
+}
+DRAFT_TYPES = tuple(k for k in NODE_TYPES if k != "Group")
+DRAFT_RELATIONS = ("depends-on", "tests", "supports", "contradicts",
+                   "implements", "references", "motivates", "precedes")
+DRAFT_STATUS = ("created", "inactive", "active", "blocked", "completed")
+
+def draft_nodes(doc):
+    return doc.get("draft_nodes", {})
+
+def draft_edges(doc):
+    return doc.get("draft_edges", {})
+
 
 def registry_path(root):
     return paths(root)["root"] / "research" / "workspace" / "hierarchy.json"
@@ -24,7 +60,8 @@ def validate(doc, graph):
     def require(ok, msg):
         if not ok:
             raise ResearchError(msg)
-    require(isinstance(doc, dict) and set(doc) == set(empty(None)), "Invalid hierarchy fields")
+    require(isinstance(doc, dict) and set(empty(None)) <= set(doc)
+            and not set(doc) - set(empty(None)) - {"draft_nodes", "draft_edges"}, "Invalid hierarchy fields")
     require(doc["schema_version"] == SCHEMA and doc["project_id"] == graph["project_id"], "Hierarchy schema/project mismatch")
     require(type(doc["revision"]) is int and doc["revision"] >= 0, "Invalid hierarchy revision")
     groups, parents, refs = (doc[k] for k in ("containers", "parents", "references"))
@@ -34,7 +71,28 @@ def validate(doc, graph):
     for ident, label in groups.items():
         require(isinstance(ident, str) and GROUP.fullmatch(ident) and ident not in canonical, "Invalid group ID")
         require(isinstance(label, str) and 0 < len(label.strip()) <= 200, "Invalid group title")
-    owners = canonical | set(groups)
+    drafts, links = draft_nodes(doc), draft_edges(doc)
+    require(isinstance(drafts, dict) and isinstance(links, dict), "Invalid draft collections")
+    require(sum(map(len, (groups, parents, refs, drafts, links))) <= MAX_ROWS, "Hierarchy too large")
+    for ident, node in drafts.items():
+        require(isinstance(ident, str) and DRAFT.fullmatch(ident) and ident not in canonical, "Invalid draft ID")
+        require(isinstance(node, dict) and set(node) == {"type", "title", "description", "status"}, "Invalid draft node")
+        require(isinstance(node["type"], str) and node["type"] in DRAFT_TYPES, "Unknown draft type")
+        require(isinstance(node["title"], str) and 0 < len(node["title"].strip()) <= 200, "Invalid draft title")
+        require(isinstance(node["description"], str) and len(node["description"]) <= 20000, "Invalid draft description")
+        require(isinstance(node["status"], str) and node["status"] in DRAFT_STATUS, "Invalid draft status")
+    owners = canonical | set(groups) | set(drafts)
+    endpoints = canonical | set(drafts)
+    seen_links = set()
+    for ident, edge in links.items():
+        require(isinstance(ident, str) and LINK.fullmatch(ident), "Invalid draft link ID")
+        require(isinstance(edge, dict) and set(edge) == {"from", "to", "type"}, "Invalid draft link")
+        require(all(isinstance(edge[k], str) for k in edge), "Invalid draft link fields")
+        require(edge["from"] in endpoints and edge["to"] in endpoints and edge["from"] != edge["to"], "Invalid draft endpoints")
+        require(edge["type"] in DRAFT_RELATIONS, "Unknown draft relation")
+        key = (edge["from"], edge["to"], edge["type"])
+        require(key not in seen_links, "Duplicate draft relation")
+        seen_links.add(key)
     def valid_parent(p):
         return p is None or (isinstance(p, str) and p in owners)
     for ident, parent in parents.items():
@@ -77,7 +135,8 @@ def project(graph, doc, scope=None):
     validate(doc, graph)
     canonical = {n["id"]: n for n in graph["nodes"]}
     groups, parents, refs = (doc[k] for k in ("containers", "parents", "references"))
-    owners = set(canonical) | set(groups)
+    drafts = draft_nodes(doc)
+    owners = set(canonical) | set(groups) | set(drafts)
     if scope is not None and (not isinstance(scope, str) or scope not in owners):
         raise ResearchError("Unknown scope")
     children = defaultdict(list)
@@ -88,6 +147,10 @@ def project(graph, doc, scope=None):
     def placement(ident):
         if ident in groups:
             node = dict(id=ident, label=groups[ident], type="Group", statuses={}, description="")
+        elif ident in drafts:
+            d = drafts[ident]
+            node = dict(id=ident, label=d["title"], type=d["type"], description=d["description"],
+                        statuses={"planning_status": d["status"]}, draft=True)
         elif ident in refs:
             node = dict(canonical[refs[ident]["target"]], id=ident,
                         canonical_ref=refs[ident]["target"], alias=True)
@@ -105,7 +168,9 @@ def project(graph, doc, scope=None):
         return None
     edges = []
     external = []
-    for edge in graph["edges"]:
+    for edge in list(graph["edges"]) + [
+            dict(e, id=i, draft=True, provenance={"collection": "workspace-draft", "scientifically_verified": False})
+            for i, e in draft_edges(doc).items()]:
         a, b = visible(edge["from"]), visible(edge["to"])
         if a and b and a != b:
             edges.append(dict(edge, **{"from": a, "to": b,
