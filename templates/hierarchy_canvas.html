@@ -107,7 +107,27 @@ function moveNode(id,p){
 const NS="http://www.w3.org/2000/svg";
 function edgeById(id){return doc.draft_edges[id]?{...doc.draft_edges[id],id,draft:true}:graph.edges.find(e=>e.id===id)}
 function hideEdgeMenu(){$("edge-menu").hidden=true}
-function selectEdge(id){if(!edgeById(id))return;selectedWire=id;select(null,{keepWire:true});notice("Relation selected · right-click for actions · Delete disconnects a draft relation")}
+function selectEdge(id,event){
+ if(!edgeById(id))return;selectedWire=id;select(null,{keepWire:true});
+ // The first click can reveal an endpoint handle directly under the cursor.
+ // Keep that newly revealed handle from stealing the second click of a
+ // double-click gesture. Rearm it once the pointer leaves its hit region.
+ if(event&&event.button===0)for(const dot of $("lines").querySelectorAll(".endpoint-handle")){
+  const b=dot.getBoundingClientRect(),pad=3;
+  if(event.clientX>=b.left-pad&&event.clientX<=b.right+pad&&event.clientY>=b.top-pad&&event.clientY<=b.bottom+pad){
+   dot.style.pointerEvents="none";dot.dataset.waitForExit="true"
+  }
+ }
+ notice("Relation selected · right-click for actions · Delete disconnects a draft relation")
+}
+document.addEventListener("pointermove",event=>{
+ for(const dot of $("lines").querySelectorAll('.endpoint-handle[data-wait-for-exit="true"]')){
+  const b=dot.getBoundingClientRect(),pad=3;
+  if(event.clientX<b.left-pad||event.clientX>b.right+pad||event.clientY<b.top-pad||event.clientY>b.bottom+pad){
+   dot.style.removeProperty("pointer-events");delete dot.dataset.waitForExit
+  }
+ }
+});
 function refreshEdgeEditor(){
  const e=edgeById(selectedWire);$("edge-editor").hidden=!e;if(!e)return;
  $("edge-endpoints").textContent=(info(e.from)?.label||e.from)+" → "+(info(e.to)?.label||e.to)+" · "+e.type;
@@ -138,7 +158,9 @@ function syncEdgeSelection(){
  $("lines").querySelector("#edge-handles")?.remove();const e=doc.draft_edges[selectedWire];if(!e||visible(e.from)!==e.from||visible(e.to)!==e.to)return;
  const line=[...$("lines").querySelectorAll(".edge-wire")].find(p=>p.dataset.edgeId===selectedWire);if(!line)return;
  const length=line.getTotalLength();if(length<1)return;const g=svg("g",{id:"edge-handles"});const offset=Math.min(19,length*.23);
- for(const side of ["from","to"]){const point=line.getPointAtLength(side==="from"?offset:length-offset);const dot=svg("circle",{class:"endpoint-handle",cx:point.x,cy:point.y,r:7,"data-endpoint":side});const title=svg("title");title.textContent="Drag "+side+" endpoint to socket or empty canvas";dot.append(title);dot.onpointerdown=ev=>beginReconnect(ev,selectedWire,side);g.append(dot)}$("lines").append(g)
+ for(const side of ["from","to"]){const point=line.getPointAtLength(side==="from"?offset:length-offset);const dot=svg("circle",{class:"endpoint-handle",cx:point.x,cy:point.y,r:7,"data-endpoint":side});const title=svg("title");title.textContent="Drag "+side+" endpoint to socket or empty canvas";dot.append(title);dot.onpointerdown=ev=>beginReconnect(ev,selectedWire,side);g.append(dot)}$("lines").append(g);
+ // A newly placed waypoint has priority if it overlaps an endpoint handle.
+ for(const dot of $("lines").querySelectorAll(".reroute-handle"))$("lines").append(dot)
 }
 function beginReconnect(ev,id,side){
  if(ev.button!==0||!doc.draft_edges[id])return;ev.stopPropagation();ev.preventDefault();const e=doc.draft_edges[id],fixed=pos(side==="from"?e.to:e.from),start=worldPoint(ev);if(!fixed)return;let moved=false;const fixedPoint=side==="from"?[fixed.x-8,fixed.y+73]:[fixed.x+213,fixed.y+73];
@@ -222,8 +244,8 @@ function draw(children){
   const line=svg("path",{class:"edge-wire",d:route.d,stroke:color,"stroke-width":1.8,fill:"none","marker-end":"url(#arrow)","data-relation":e.type,"data-edge-id":e.id||"","data-projected":String(projected),"data-manual":String(Boolean(manual&&manual.scope===scope))});
   if(e.draft)line.setAttribute("stroke-dasharray","6 4");else if(projected)line.setAttribute("stroke-opacity",".72");
   const title=svg("title");title.textContent=(info(e.from)?.label||e.from)+" "+e.type+" → "+(info(e.to)?.label||e.to)+(projected?" (projected)":"");line.append(title);lines.append(line);
-  const hit=svg("path",{class:"edge-hit",d:route.d,stroke:"transparent","stroke-width":12,fill:"none","data-hit-edge":e.id||""});const ht=svg("title");ht.textContent=title.textContent;hit.append(ht);hit.onpointerenter=()=>line.classList.add("edge-hover");hit.onpointerleave=()=>line.classList.remove("edge-hover");hit.onpointerdown=ev=>ev.stopPropagation();hit.onclick=ev=>{ev.stopPropagation();hideEdgeMenu();selectEdge(e.id)};hit.oncontextmenu=ev=>openEdgeMenu(e.id,ev);lines.append(hit);hit.ondblclick=ev=>{ev.stopPropagation();if(!e.id)return;const point=worldPoint(ev);const prior=doc.wire_routes[e.id];const points=prior&&prior.scope===scope?[...prior.points]:[];if(points.length>=12){notice("Maximum 12 waypoints per wire");return}points.push(point);doc.wire_routes[e.id]={scope,points};selectedWire=e.id;$("clear-route").disabled=false;dirty=true;draw(children);notice("Wire waypoint added · drag to adjust, right-click to remove")};if(manual&&manual.scope===scope)manual.points.forEach((p,i)=>{const dot=svg("circle",{class:"reroute-handle",cx:p.x,cy:p.y,r:6,"data-waypoint":i});dot.onpointerdown=ev=>{ev.stopPropagation();ev.preventDefault();dot.setPointerCapture(ev.pointerId);dot.onpointermove=move=>{const point=worldPoint(move);manual.points[i]=point;dot.setAttribute("cx",point.x);dot.setAttribute("cy",point.y);const updated=manualWire(a,b,index,manual.points);line.setAttribute("d",updated.d);hit.setAttribute("d",updated.d)};dot.onpointerup=dot.onpointercancel=()=>{dot.onpointermove=null;dirty=true;draw(children);notice()}};dot.oncontextmenu=ev=>{ev.preventDefault();ev.stopPropagation();manual.points.splice(i,1);if(!manual.points.length)delete doc.wire_routes[e.id];dirty=true;draw(children);notice()};lines.append(dot)});
-  const label=svg("text",{x:route.label[0],y:route.label[1]-7+lane*11,fill:color,"text-anchor":"middle"});label.textContent=(e.label||e.type)+(projected?" ↳":"")+(e.draft?" · draft":"");label.setAttribute("data-label-edge",e.id||"");label.onpointerdown=ev=>ev.stopPropagation();label.onclick=ev=>{ev.stopPropagation();selectEdge(e.id)};label.oncontextmenu=ev=>openEdgeMenu(e.id,ev);labels.append(label)
+  const hit=svg("path",{class:"edge-hit",d:route.d,stroke:"transparent","stroke-width":12,fill:"none","data-hit-edge":e.id||""});const ht=svg("title");ht.textContent=title.textContent;hit.append(ht);hit.onpointerenter=()=>line.classList.add("edge-hover");hit.onpointerleave=()=>line.classList.remove("edge-hover");hit.onpointerdown=ev=>ev.stopPropagation();hit.onclick=ev=>{ev.stopPropagation();hideEdgeMenu();selectEdge(e.id,ev)};hit.oncontextmenu=ev=>openEdgeMenu(e.id,ev);lines.append(hit);hit.ondblclick=ev=>{ev.stopPropagation();if(!e.id)return;const point=worldPoint(ev);const prior=doc.wire_routes[e.id];const points=prior&&prior.scope===scope?[...prior.points]:[];if(points.length>=12){notice("Maximum 12 waypoints per wire");return}points.push(point);doc.wire_routes[e.id]={scope,points};selectedWire=e.id;$("clear-route").disabled=false;dirty=true;draw(children);notice("Wire waypoint added · drag to adjust, right-click to remove")};if(manual&&manual.scope===scope)manual.points.forEach((p,i)=>{const dot=svg("circle",{class:"reroute-handle",cx:p.x,cy:p.y,r:6,"data-waypoint":i});dot.onpointerdown=ev=>{ev.stopPropagation();ev.preventDefault();dot.setPointerCapture(ev.pointerId);dot.onpointermove=move=>{const point=worldPoint(move);manual.points[i]=point;dot.setAttribute("cx",point.x);dot.setAttribute("cy",point.y);const updated=manualWire(a,b,index,manual.points);line.setAttribute("d",updated.d);hit.setAttribute("d",updated.d)};dot.onpointerup=dot.onpointercancel=()=>{dot.onpointermove=null;dirty=true;draw(children);notice()}};dot.oncontextmenu=ev=>{ev.preventDefault();ev.stopPropagation();manual.points.splice(i,1);if(!manual.points.length)delete doc.wire_routes[e.id];dirty=true;draw(children);notice()};lines.append(dot)});
+  const label=svg("text",{x:route.label[0],y:route.label[1]-7+lane*11,fill:color,"text-anchor":"middle"});label.textContent=(e.label||e.type)+(projected?" ↳":"")+(e.draft?" · draft":"");label.setAttribute("data-label-edge",e.id||"");label.onpointerdown=ev=>ev.stopPropagation();label.onclick=ev=>{ev.stopPropagation();selectEdge(e.id,ev)};label.oncontextmenu=ev=>openEdgeMenu(e.id,ev);labels.append(label)
  });
  lines.append(labels);syncEdgeSelection()
 }
