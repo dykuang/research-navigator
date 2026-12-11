@@ -82,7 +82,7 @@ def validate(doc, graph):
         require(isinstance(node["description"], str) and len(node["description"]) <= 20000, "Invalid draft description")
         require(isinstance(node["status"], str) and node["status"] in DRAFT_STATUS, "Invalid draft status")
     owners = canonical | set(groups) | set(drafts)
-    endpoints = canonical | set(drafts)
+    endpoints = canonical | set(drafts) | set(groups)
     seen_links = set()
     for ident, edge in links.items():
         require(isinstance(ident, str) and LINK.fullmatch(ident), "Invalid draft link ID")
@@ -169,7 +169,8 @@ def project(graph, doc, scope=None):
     edges = []
     external = []
     for edge in list(graph["edges"]) + [
-            dict(e, id=i, draft=True, provenance={"collection": "workspace-draft", "scientifically_verified": False})
+            dict(e, id=i, draft=True, group_link=e["from"] in groups or e["to"] in groups,
+                 provenance={"collection": "workspace-draft", "scientifically_verified": False})
             for i, e in draft_edges(doc).items()]:
         a, b = visible(edge["from"]), visible(edge["to"])
         if a and b and a != b:
