@@ -2,9 +2,10 @@
 from __future__ import annotations
 import argparse
 import json
+import math
 import re
 from collections import defaultdict
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from rn_core import ResearchError, atomic_json, load, paths, read_json, workspace_lock
 
 SCHEMA = "hierarchy-v1"
@@ -42,6 +43,62 @@ DRAFT_RELATIONS = ("depends-on", "tests", "supports", "contradicts",
                    "implements", "references", "motivates", "precedes")
 DRAFT_STATUS = ("created", "inactive", "active", "blocked", "completed")
 
+# Fields are workspace annotations, not canonical claims or observations.
+# Registry values are [stable key, label, placeholder]; all values are text
+# to accommodate ranges, units, symbolic mathematics and "unknown".
+NODE_FIELDS = {
+    "ResearchQuestion": [("question","Question","What is being asked?"),("gap","Research gap","What is missing?"),("scope","Scope","What is in/out of scope?")],
+    "PriorWork": [("citation","Citation","Author / year / DOI"),("finding","Key finding","What does the work establish?"),("limitation","Limitation","Where does it fall short?")],
+    "Hypothesis": [("statement","Hypothesis","Falsifiable proposition"),("prediction","Prediction","Expected observation"),("assumption","Assumptions","Conditions for validity")],
+    "Idea": [("core_idea","Core idea","One-sentence proposed approach"),("motivation","Motivation","Why explore this?"),("novelty","Potential novelty","Difference from prior work"),("risk","Open risk","What might fail?"),("next_step","Next step","Smallest useful investigation")],
+    "Method": [("mechanism","Mechanism","Core algorithm or construction"),("inputs","Inputs","Required data / assumptions"),("outputs","Outputs","Expected outputs"),("limitations","Limitations","Known constraints")],
+    "ExperimentPath": [("hypothesis","Target hypothesis","What will be tested?"),("design","Design","Protocol / comparison"),("metric","Success criterion","Metric and threshold"),("controls","Controls","Confounders / controls")],
+    "Experiment": [("objective","Objective","What is tested?"),("protocol","Protocol","Experimental setup"),("metric","Metric","Metric and threshold"),("controls","Controls","Baseline / control")],
+    "ExperimentRun": [("configuration","Configuration","Version / seed / parameters"),("observations","Observations","Recorded, not inferred"),("outcome","Outcome","Result / uncertainty"),("reproducibility","Reproduction","Command / environment")],
+    "DatasetOrMaterial": [("source","Source","Origin / collection"),("size","Size","Sample count / dimensions"),("version","Version","Release / checksum"),("split","Split","Train / validation / test"),("license","License","Usage terms")],
+    "EvidenceLink": [("claim","Target claim","Claim under investigation"),("source","Source","Artifact or citation"),("strength","Evidence assessment","Tentative / limitations")],
+    "Result": [("metric","Metric","What was measured?"),("value","Value","Observed value / unit"),("uncertainty","Uncertainty","Interval / variation"),("condition","Condition","Applicable setup")],
+    "Claim": [("statement","Claim","Exact statement"),("scope","Scope","Conditions / domain"),("support","Supporting evidence","References, not proof")],
+    "Task": [("deliverable","Deliverable","What will be produced?"),("owner","Owner","Researcher / agent"),("acceptance","Acceptance","Completion criteria")],
+    "Milestone": [("objective","Objective","Research objective"),("criteria","Acceptance criteria","Evidence required"),("target","Target","Date or condition")],
+    "Group": [("purpose","Purpose","Why are these nodes grouped?"),("interface","Interface","Inputs and outputs"),("criteria","Completion criteria","When is this group ready?")],
+    "Baseline": [("method","Baseline","Comparator"),("metric","Metric","Comparison metric"),("source","Source","Reference implementation")],
+    "Source": [("citation","Citation","DOI / bibliographic reference"),("finding","Key finding","Relevant result")],
+    "Risk": [("risk","Risk","What could go wrong?"),("mitigation","Mitigation","Response strategy")],
+    "Artifact": [("kind","Artifact kind","Code / figure / data"),("version","Version","Commit / checksum"),("purpose","Purpose","Intended use")],
+    "Note": [("topic","Topic","What is this note about?"),("takeaway","Takeaway","Key observation")],
+}
+
+def safe_document_path(value):
+    if not isinstance(value, str) or not value or len(value) > 500:
+        return False
+    if any(ord(c) < 32 or c in '\\\\:%?#<>"|*' for c in value):
+        return False
+    p = PurePosixPath(value)
+    return (not p.is_absolute() and not PureWindowsPath(value).drive
+            and all(part not in ("", ".", "..") and not part.endswith((" ", "."))
+                    for part in value.split("/"))
+            and p.suffix.lower() == ".md")
+
+def resolve_document(root, relative):
+    if not safe_document_path(relative):
+        raise ResearchError("Invalid project-relative Markdown path")
+    base = paths(root)["root"].resolve()
+    target = (base / relative).resolve()
+    if not target.is_relative_to(base):
+        raise ResearchError("Markdown path escapes project directory")
+    return target
+
+def document_refs(root, doc):
+    result = {}
+    for profile in doc.get("node_details", {}).values():
+        for relative in profile["documents"]:
+            try:
+                result[relative] = "available" if resolve_document(root, relative).is_file() else "missing"
+            except (ResearchError, OSError, RuntimeError):
+                result[relative] = "unsafe"
+    return result
+
 def draft_nodes(doc):
     return doc.get("draft_nodes", {})
 
@@ -61,7 +118,7 @@ def validate(doc, graph):
         if not ok:
             raise ResearchError(msg)
     require(isinstance(doc, dict) and set(empty(None)) <= set(doc)
-            and not set(doc) - set(empty(None)) - {"draft_nodes", "draft_edges"}, "Invalid hierarchy fields")
+            and not set(doc) - set(empty(None)) - {"draft_nodes", "draft_edges", "node_details", "layout", "wire_routes"}, "Invalid hierarchy fields")
     require(doc["schema_version"] == SCHEMA and doc["project_id"] == graph["project_id"], "Hierarchy schema/project mismatch")
     require(type(doc["revision"]) is int and doc["revision"] >= 0, "Invalid hierarchy revision")
     groups, parents, refs = (doc[k] for k in ("containers", "parents", "references"))
@@ -93,6 +150,37 @@ def validate(doc, graph):
         key = (edge["from"], edge["to"], edge["type"])
         require(key not in seen_links, "Duplicate draft relation")
         seen_links.add(key)
+    details = doc.get("node_details", {})
+    layout = doc.get("layout", {})
+    routes = doc.get("wire_routes", {})
+    require(all(isinstance(x, dict) for x in (details, layout, routes)), "Invalid workspace view collections")
+    require(sum(map(len, (groups, parents, refs, drafts, links, details, layout, routes))) <= MAX_ROWS, "Hierarchy too large")
+    types = {n["id"]: n.get("type", "Note") for n in graph["nodes"]}
+    types.update({i:n["type"] for i,n in drafts.items()})
+    types.update({i:"Group" for i in groups})
+    for ident, profile in details.items():
+        require(ident in owners, "Unknown detail owner")
+        require(isinstance(profile, dict) and set(profile) == {"summary", "fields", "documents"}, "Invalid node details")
+        require(isinstance(profile["summary"], str) and len(profile["summary"]) <= 500, "Invalid node summary")
+        fields = profile["fields"]
+        allowed = {f[0] for f in NODE_FIELDS.get(types[ident], NODE_FIELDS["Note"])}
+        require(isinstance(fields, dict) and set(fields) <= allowed, "Unknown type-specific field")
+        require(all(isinstance(v, str) and len(v) <= 2000 for v in fields.values()), "Invalid field value")
+        documents = profile["documents"]
+        require(isinstance(documents, list) and len(documents) <= 8 and all(safe_document_path(v) for v in documents), "Invalid Markdown document reference")
+        require(len(set(documents)) == len(documents), "Duplicate document reference")
+    def point(p):
+        return (isinstance(p, dict) and set(p) == {"x","y"} and
+                all(type(v) in (int,float) and math.isfinite(v) and abs(v) <= 1000000 for v in p.values()))
+    for ident, p in layout.items():
+        require(ident in owners or ident in refs, "Unknown layout placement")
+        require(point(p), "Invalid layout coordinate")
+    edge_ids = {e["id"] for e in graph["edges"] if isinstance(e.get("id"),str)} | set(links)
+    for ident, route in routes.items():
+        require(ident in edge_ids, "Unknown wire route")
+        require(isinstance(route, dict) and set(route) == {"scope","points"}, "Invalid wire route")
+        require(route["scope"] is None or (isinstance(route["scope"],str) and route["scope"] in owners), "Invalid route scope")
+        require(isinstance(route["points"],list) and 0 < len(route["points"]) <= 12 and all(point(p) for p in route["points"]), "Invalid wire waypoints")
     def valid_parent(p):
         return p is None or (isinstance(p, str) and p in owners)
     for ident, parent in parents.items():
@@ -127,6 +215,10 @@ def save(root, candidate, *, expected_revision, expected_research_revision):
         validate(candidate, graph)
         if candidate["revision"] != expected_revision:
             raise ResearchError("Candidate revision mismatch")
+        # Reject symlink escapes even for references whose file does not exist yet.
+        for profile in candidate.get("node_details", {}).values():
+            for relative in profile["documents"]:
+                resolve_document(root, relative)
         updated = dict(candidate, revision=expected_revision + 1)
         atomic_json(registry_path(root), updated)
         return updated
@@ -156,6 +248,9 @@ def project(graph, doc, scope=None):
                         canonical_ref=refs[ident]["target"], alias=True)
         else:
             node = dict(canonical[ident])
+        detail_id = refs[ident]["target"] if ident in refs else ident
+        if detail_id in doc.get("node_details", {}):
+            node["workspace_details"] = doc["node_details"][detail_id]
         node["child_count"] = len(children.get(ident, []))
         return node
     def visible(ident):
@@ -181,17 +276,48 @@ def project(graph, doc, scope=None):
     return dict(scope=scope, nodes=[placement(i) for i in children[scope]],
                 edges=edges, external_edges=external)
 
+def initialize_note(root, node_id, relative):
+    """Explicitly create a registered Markdown note; never overwrite a file."""
+    from unified_graph import unified_graph
+    with workspace_lock(root):
+        graph = unified_graph(root)
+        doc = read(root, graph)
+        profile = doc.get("node_details", {}).get(node_id)
+        if not profile or relative not in profile["documents"]:
+            raise ResearchError("Register the document on the node before initializing it")
+        target = resolve_document(root, relative)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target = resolve_document(root, relative)
+        node = doc.get("draft_nodes", {}).get(node_id, {})
+        title = node.get("title") or doc["containers"].get(node_id) or next(
+            (n["label"] for n in graph["nodes"] if n["id"] == node_id), node_id)
+        body = "# " + title.replace("\n", " ") + "\n\n"
+        body += "> Workspace planning note; not automatically verified evidence.\n\n"
+        body += profile["summary"] + "\n\n"
+        for key, value in profile["fields"].items():
+            body += "## " + key.replace("_", " ").title() + "\n\n" + value + "\n\n"
+        body += "## Detailed notes\n\n"
+        with target.open("x", encoding="utf-8") as f:
+            f.write(body)
+        return target
+
 def main():
     from unified_graph import unified_graph
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root")
-    p.add_argument("command", choices=["show", "apply", "project"])
+    p.add_argument("command", choices=["show", "apply", "project", "init-note"])
     p.add_argument("--candidate")
     p.add_argument("--scope")
+    p.add_argument("--node")
+    p.add_argument("--document")
     args = p.parse_args()
     try:
         graph = unified_graph(args.root)
-        if args.command == "apply":
+        if args.command == "init-note":
+            if not args.node or not args.document:
+                raise ResearchError("--node and --document required")
+            result = {"created": str(initialize_note(args.root, args.node, args.document))}
+        elif args.command == "apply":
             if not args.candidate:
                 raise ResearchError("--candidate required")
             path = Path(args.candidate)
