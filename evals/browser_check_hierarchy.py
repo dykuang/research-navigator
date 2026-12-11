@@ -215,6 +215,31 @@ def main(screenshots=None):
                 page.locator("#auto-layout").click()
                 expect(page.locator("#notice")).to_contain_text("Auto layout applied")
                 assert_separate(target,node(did))
+                page.locator("#frame-all").click()
+                # Find a genuinely hit-testable point on the actual draft wire.
+                edge_id=page.locator('#lines path[data-relation="supports"][stroke-dasharray]').get_attribute("data-edge-id")
+                wire_point=page.evaluate("""id=>{
+                    const p=[...document.querySelectorAll('.edge-hit')].find(e=>e.dataset.hitEdge===id);
+                    const total=p.getTotalLength(),matrix=p.getScreenCTM();
+                    for(let i=4;i<17;i++){
+                        const q=p.getPointAtLength(total*i/20).matrixTransform(matrix);
+                        if(document.elementFromPoint(q.x,q.y)===p)return {x:q.x,y:q.y};
+                    }
+                    return null;
+                }""",edge_id)
+                assert wire_point is not None, "No clickable point on draft wire"
+                page.mouse.dblclick(wire_point["x"],wire_point["y"])
+                handle=page.locator(".reroute-handle")
+                expect(handle).to_have_count(1)
+                old_point=handle.get_attribute("cy")
+                box=handle.bounding_box()
+                assert box is not None
+                page.mouse.move(box["x"]+box["width"]/2,box["y"]+box["height"]/2)
+                page.mouse.down()
+                page.mouse.move(box["x"]+box["width"]/2,box["y"]+box["height"]/2+25,steps=8)
+                page.mouse.up()
+                assert handle.get_attribute("cy")!=old_point, "Waypoint did not move"
+                expect(page.locator('#lines path[data-relation="supports"][stroke-dasharray]')).to_have_attribute("data-manual","true")
                 if screenshots:
                     page.screenshot(path=str(screenshots / "05-typed-content.png"))
                 assert load(root) == before, "Browser draft mutated scientific state"
@@ -226,6 +251,7 @@ def main(screenshots=None):
                 assert candidate["hierarchy"]["draft_nodes"][did]["title"] == "Synthetic planned evidence"
                 assert candidate["hierarchy"]["node_details"][did]["fields"]["claim"] == "Toy claim only"
                 assert candidate["hierarchy"]["layout"][did] != candidate["hierarchy"]["layout"][ids["experiment"]]
+                assert len(candidate["hierarchy"]["wire_routes"][edge_id]["points"])==1
                 links=list(candidate["hierarchy"]["draft_edges"].values())
                 assert {"from":did,"to":ids["experiment"],"type":"supports"} in links
                 assert {"from":gid,"to":peer_id,"type":"precedes"} in links
@@ -264,6 +290,7 @@ def main(screenshots=None):
             expect(page.locator('.node[data-id="' + did + '"]')).to_contain_text("Toy claim only")
             assert page.locator('.node[data-id="' + did + '"]').evaluate("(n)=>parseFloat(n.style.left)") == candidate["hierarchy"]["layout"][did]["x"]
             expect(page.locator('#lines path[data-relation="supports"][stroke-dasharray]')).to_have_count(1)
+            expect(page.locator('#lines path[data-relation="supports"][stroke-dasharray]')).to_have_attribute("data-manual","true")
             browser.close()
     print("Hierarchy browser UAT: PASS (temporary project removed)")
 
