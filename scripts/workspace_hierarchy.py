@@ -42,6 +42,27 @@ DRAFT_TYPES = tuple(k for k in NODE_TYPES if k != "Group")
 DRAFT_RELATIONS = ("depends-on", "tests", "supports", "contradicts",
                    "implements", "references", "motivates", "precedes")
 DRAFT_STATUS = ("created", "inactive", "active", "blocked", "completed")
+# Conservative source-role constraints for newly authored planning relations.
+# Existing legacy links remain readable; unrecognized canonical node types
+# are not restricted by a guessed semantic category.
+PORT_SOURCE_TYPES = {
+    "tests": ("ExperimentPath","Experiment","ExperimentRun","Group"),
+    "implements": ("Method","Artifact","Experiment","ExperimentRun","Task","Group"),
+}
+def check_new_port_links(current,candidate,graph):
+    types={n["id"]:n.get("type") for n in graph["nodes"]}
+    types.update({i:n["type"] for i,n in candidate.get("draft_nodes",{}).items()})
+    types.update({i:"Group" for i in candidate["containers"]})
+    previous=current.get("draft_edges",{})
+    for ident,edge in candidate.get("draft_edges",{}).items():
+        old=previous.get(ident,{})
+        if all(old.get(k)==edge[k] for k in ("from","to","type")):
+            continue
+        allowed=PORT_SOURCE_TYPES.get(edge["type"])
+        source=types.get(edge["from"])
+        if allowed and source in NODE_TYPES and source not in allowed:
+            raise ResearchError("Incompatible planning output type for "+edge["type"]+": "+str(source))
+
 
 # Fields are workspace annotations, not canonical claims or observations.
 # Registry values are [stable key, label, placeholder]; all values are text
@@ -220,6 +241,7 @@ def save_locked(root, graph, candidate, *, expected_revision, expected_research_
             or graph["project_revision"] != expected_research_revision):
         raise ResearchError("Stale hierarchy or research revision; rebuild and review")
     validate(candidate, graph)
+    check_new_port_links(current,candidate,graph)
     if candidate["revision"] != expected_revision:
         raise ResearchError("Candidate revision mismatch")
     # Reject symlink escapes even for references whose file does not exist yet.
