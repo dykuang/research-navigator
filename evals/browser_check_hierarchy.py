@@ -66,21 +66,34 @@ def main(screenshots=None):
                 page.locator("#fit").click()
                 if screenshots:
                     page.screenshot(path=str(screenshots / "02-subgraph.png"))
+                # New placements must not overlap existing cached positions.
+                def assert_separate(first, second):
+                    a, b = first.bounding_box(), second.bounding_box()
+                    assert a is not None and b is not None
+                    assert (a["x"] + a["width"] <= b["x"] or b["x"] + b["width"] <= a["x"]
+                            or a["y"] + a["height"] <= b["y"] or b["y"] + b["height"] <= a["y"]), (
+                                "Automatic placement overlaps existing card", a, b)
+                alias_before = node(ALIAS).bounding_box()
                 # Create a draft group and move a canonical node under it.
                 page.once("dialog", lambda d: d.accept("Synthetic draft group"))
                 page.locator("#add").click()
                 group = page.locator(".node").filter(has_text="Synthetic draft group")
                 expect(group).to_be_visible()
                 gid = group.get_attribute("data-id")
+                assert_separate(group, node(ALIAS))
+                assert node(ALIAS).bounding_box() == alias_before, "Existing alias moved on group creation"
                 target.click()
                 page.locator("#parent").select_option(gid)
                 page.locator("#move").click()
                 expect(target).to_have_count(0)
+                assert_separate(group, node(ALIAS))
+                assert node(ALIAS).bounding_box() == alias_before, "Existing alias moved on reparenting"
                 group.dblclick()
                 expect(target).to_be_visible()
                 target.click()
                 page.locator("#ref").click()
                 expect(page.locator(".node.alias")).to_have_count(1)
+                assert_separate(target, page.locator(".node.alias"))
                 assert load(root) == before, "Browser draft mutated scientific state"
                 with page.expect_download() as dl:
                     page.locator("#export").click()
