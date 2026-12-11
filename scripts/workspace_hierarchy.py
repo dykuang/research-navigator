@@ -143,8 +143,11 @@ def validate(doc, graph):
     seen_links = set()
     for ident, edge in links.items():
         require(isinstance(ident, str) and LINK.fullmatch(ident), "Invalid draft link ID")
-        require(isinstance(edge, dict) and set(edge) == {"from", "to", "type"}, "Invalid draft link")
+        require(isinstance(edge, dict) and {"from", "to", "type"} <= set(edge)
+                and not set(edge) - {"from", "to", "type", "label", "rationale", "status"}, "Invalid draft link")
         require(all(isinstance(edge[k], str) for k in edge), "Invalid draft link fields")
+        require(len(edge.get("label", "")) <= 120 and len(edge.get("rationale", "")) <= 2000, "Invalid draft link text")
+        require(edge.get("status", "created") in DRAFT_STATUS, "Invalid draft link planning status")
         require(edge["from"] in endpoints and edge["to"] in endpoints and edge["from"] != edge["to"], "Invalid draft endpoints")
         require(edge["type"] in DRAFT_RELATIONS, "Unknown draft relation")
         key = (edge["from"], edge["to"], edge["type"])
