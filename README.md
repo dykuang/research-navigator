@@ -117,6 +117,16 @@ python scripts/install_harness.py doctor --provider shared --scope project --pro
 
 `doctor` 应报告两个 Skill 的 `exists`、`skill_file_present` 和 `owned_unmodified` 均为 true；随后在实际 Agent 中确认 Skill 可发现并能加载。文件安装成功不等于客户端已经激活。
 
+## v0.9 研究节点工作台（开发版）
+无需 Grilling，可直接打开空白画布，或通过可编辑模板搭建自己的 Blueprint；也可以从已有 Brief 导入当前已确认内容。两种入口共用同一工作区和科研状态边界。
+
+```bash
+python scripts/workspace_blueprint.py PROJECT_ROOT open
+# 新项目：明确指定 --name "项目名"
+```
+
+打开 `research/canvas/hierarchy.html`，通过 Shift+A 新建节点，Shift-click 多选，拖动端口建立关系，双击 Group 进入子画布。节点参数可引用 Markdown，支持全局 Undo/Redo 与布局/视角保存。导出草稿后按指南校验、导入并重建；正式科研记录仍需独立审批。保存后可使用 `workspace_blueprint.py PROJECT_ROOT build-plan` 生成独立 Canvas Blueprint。详见 [v0.9 使用指南](references/hierarchical-workspace-v09.md)。本节描述开发功能，并非已发布版本。
+
 ## 快速上手
 
 **1. 打开科研项目。** 在 Agent 中打开实际研究文件夹，不是 Research Navigator 源码仓库。新项目由 Agent 在你授权后初始化；已有项目直接恢复，不要再次初始化。
