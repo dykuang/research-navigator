@@ -118,3 +118,8 @@ Check external sharing/privacy rules before publishing Canvas HTML snapshots, wh
 统一画布由 python scripts/build_dashboard.py PROJECT_ROOT 生成在 research/canvas/unified.html。它将 Grilling 提问/回答、Claim–Evidence、ResearchBranch、ExperimentRun、Milestone 的独立验收条件、SessionRef 等放在同一画布上。右侧节点输出端口连到目标左侧输入端口时，生成带类型检查的语义提案。节点间的上下文边只说明「讨论/启发/参考」，**不代替**正规的 Claim–Evidence 科学验证或 Milestone 人工验收。
 
 如需真实提交连线，请使用 python scripts/local_editor.py serve PROJECT_ROOT 打开本机 /unified 页面。先预览，再排队，最后在交互终端运行 inspect/approve；浏览器无批准接口。离线模式只支持草案和布局管理。旧 research/canvas/index.html 与经典仪表盘继续工作，原 canvas-layout-v1 视图文件可加载。更多类型、隐私及 SessionRef 说明见 references/unified-canvas-v06.md。
+
+
+## v0.9 · Hierarchical node workspace
+
+Use [hierarchical-workspace-v09.md](hierarchical-workspace-v09.md) for direct blank canvas, optional starter/Brief import, typed parameters, Markdown references, group navigation, undo/redo, multi-selection, scoped cameras, and approved semantic handoff. Grilling is not required. Classic and unified canvas remain available.
