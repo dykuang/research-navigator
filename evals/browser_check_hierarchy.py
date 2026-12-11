@@ -195,8 +195,14 @@ def main(screenshots=None):
                 page.locator("#add-node").click()
                 page.locator('#palette-list [data-type="Note"]').click()
                 expect(page.locator(".node.draft")).to_have_count(2)
-                note=page.locator(".node.draft").filter(has_text="Note")
+                # Evidence summary intentionally contains "note"; type, not text,
+                # identifies the newly created Note node.
+                expect(node(did)).to_contain_text("Planned evidence note")
+                note=page.locator('.node.draft[data-node-type="Note"]')
+                expect(note).to_have_count(1)
                 note_id=note.get_attribute("data-id")
+                assert note_id != did
+                note=node(note_id)
                 page.once("dialog", lambda d: d.accept("Temporary ungroup test"))
                 page.locator("#add").click()
                 temp_group=page.locator(".node.Group").filter(has_text="Temporary ungroup test")
