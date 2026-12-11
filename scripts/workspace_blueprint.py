@@ -121,14 +121,17 @@ def build_plan(root):
     """Generate a separate editable-plan snapshot, never overwrite Blueprint Lite."""
     with workspace_lock(root):
         graph=unified_graph(root);doc=read(root,graph)
-        canonical={n["id"]:n for n in graph["nodes"]}
+        labels={n["id"]:n["label"] for n in graph["nodes"]}
+        labels.update(doc["containers"])
+        labels.update({i:n["title"] for i,n in doc.get("draft_nodes",{}).items()})
         def esc(x):return html.escape(str(x),quote=True)
         def content(node):
             d=node.get("workspace_details",{})
             fields=d.get("fields",{})
             return ('<p class="meta">'+esc(node["type"])+' · '+esc(node["id"])+'</p>'+
-                    '<p>'+esc(d.get("summary","") or node.get("description",""))+'</p>'+
-                    ''.join('<p><b>'+esc(k)+'</b>: '+esc(v)+'</p>' for k,v in fields.items())+
+                    '<div data-rn-rich>'+esc(d.get("summary","") or node.get("description",""))+'</div>'+
+                    ('<div data-rn-rich>'+esc(node.get("description",""))+'</div>' if d.get("summary") and node.get("description") else '')+
+                    ''.join('<div data-rn-rich>'+esc(k+": "+v)+'</div>' for k,v in fields.items())+
                     ''.join('<p class="meta">Document: '+esc(p)+'</p>' for p in d.get("documents",[])))
         def branch(scope=None):
             rows=[]
@@ -137,11 +140,12 @@ def build_plan(root):
                 children=branch(n["id"]) if n["child_count"] and not n.get("alias") else ""
                 rows.append('<details><summary>'+esc(n["label"])+'</summary>'+content(n)+children+'</details>')
             return ''.join(rows)
-        relations=''.join('<li>'+esc(e["from"]+" — "+e["type"]+" → "+e["to"])+'</li>'
+        relations=''.join('<li>'+esc(labels.get(e["from"],e["from"])+" — "+e["type"]+" → "+labels.get(e["to"],e["to"]))+'</li>'
                           for e in doc.get("draft_edges",{}).values())
         out=paths(root)["root"]/"research"/"brief"/"canvas-blueprint.html"
-        src='<!doctype html><html><meta charset="utf-8"><title>Canvas research blueprint</title><style>body{max-width:900px;margin:40px auto;padding:16px;font:16px system-ui;color:#203247;background:#f4f7fa}details{background:white;border:1px solid #dce4eb;padding:10px 16px;margin:8px 0;border-radius:8px}summary{cursor:pointer;font-weight:600}p{white-space:pre-wrap;overflow-wrap:anywhere}.meta{color:#60758b;font-size:12px}</style><h1>Canvas research blueprint</h1><p>Editable planning snapshot; not verified evidence or interview consensus. Workspace revision '+str(doc["revision"])+'</p>'+branch()+'<details><summary>Draft relations</summary><ul>'+relations+'</ul></details></html>'
-        atomic_text(out,src)
+        src='<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>Canvas research blueprint</title><style>body{max-width:900px;margin:40px auto;padding:16px;font:16px system-ui;color:#203247;background:#f4f7fa}details{background:white;border:1px solid #dce4eb;padding:10px 16px;margin:8px 0;border-radius:8px}summary{cursor:pointer;font-weight:600}p{white-space:pre-wrap;overflow-wrap:anywhere}.meta{color:#60758b;font-size:12px}</style></head><body><h1>Canvas research blueprint</h1><p>Editable planning snapshot; not verified evidence or interview consensus. Workspace revision '+str(doc["revision"])+'</p>'+branch()+'<details><summary>Draft relations</summary><ul>'+relations+'</ul></details></body></html>'
+        from rich_text import inject
+        atomic_text(out,inject(src,hashed_csp=True))
         return {"path":str(out),"workspace_revision":doc["revision"],"scientific_state_changed":False}
 
 def main():
