@@ -1,0 +1,26 @@
+"""Preview packaging contract: fixture only, explicit HTML allowlist and manifest."""
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from make_workspace_preview import preview
+
+class PreviewContractTests(unittest.TestCase):
+    def test_preview_bundle(self):
+        with tempfile.TemporaryDirectory(prefix="rn-preview-contract-") as td:
+            output = Path(td) / "preview"
+            preview(output)
+            manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+            self.assertIs(manifest["synthetic"], True)
+            self.assertEqual(manifest["entrypoint"], "canvas/hierarchy.html")
+            self.assertEqual(set(manifest["sha256"]), {
+                "canvas/hierarchy.html", "canvas/unified.html", "canvas/index.html",
+                "canvas/decisions.html", "dashboard/index.html"})
+            for name, digest in manifest["sha256"].items():
+                self.assertEqual(hashlib.sha256((output / name).read_bytes()).hexdigest(), digest)
+            self.assertEqual({p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()},
+                             set(manifest["sha256"]) | {"README.txt", "manifest.json"})
+            self.assertIn("SYNTHETIC", (output / "canvas/hierarchy.html").read_text(encoding="utf-8"))
+            with self.assertRaises(ValueError):
+                preview(output)
