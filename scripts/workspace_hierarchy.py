@@ -206,25 +206,30 @@ def read(root, graph):
     p = registry_path(root)
     return validate(read_json(p) if p.exists() else empty(graph["project_id"]), graph)
 
+def save_locked(root, graph, candidate, *, expected_revision, expected_research_revision):
+    """Caller must hold the existing workspace lock; never acquire it twice."""
+    current = read(root, graph)
+    if (type(expected_revision) is not int or type(expected_research_revision) is not int
+            or current["revision"] != expected_revision
+            or graph["project_revision"] != expected_research_revision):
+        raise ResearchError("Stale hierarchy or research revision; rebuild and review")
+    validate(candidate, graph)
+    if candidate["revision"] != expected_revision:
+        raise ResearchError("Candidate revision mismatch")
+    # Reject symlink escapes even for references whose file does not exist yet.
+    for profile in candidate.get("node_details", {}).values():
+        for relative in profile["documents"]:
+            resolve_document(root, relative)
+    updated = dict(candidate, revision=expected_revision + 1)
+    atomic_json(registry_path(root), updated)
+    return updated
+
 def save(root, candidate, *, expected_revision, expected_research_revision):
     from unified_graph import unified_graph
     with workspace_lock(root):
-        graph = unified_graph(root)
-        current = read(root, graph)
-        if (type(expected_revision) is not int or type(expected_research_revision) is not int
-                or current["revision"] != expected_revision
-                or graph["project_revision"] != expected_research_revision):
-            raise ResearchError("Stale hierarchy or research revision; rebuild and review")
-        validate(candidate, graph)
-        if candidate["revision"] != expected_revision:
-            raise ResearchError("Candidate revision mismatch")
-        # Reject symlink escapes even for references whose file does not exist yet.
-        for profile in candidate.get("node_details", {}).values():
-            for relative in profile["documents"]:
-                resolve_document(root, relative)
-        updated = dict(candidate, revision=expected_revision + 1)
-        atomic_json(registry_path(root), updated)
-        return updated
+        return save_locked(root, unified_graph(root), candidate,
+                           expected_revision=expected_revision,
+                           expected_research_revision=expected_research_revision)
 
 def project(graph, doc, scope=None):
     validate(doc, graph)
