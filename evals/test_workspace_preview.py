@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from make_workspace_preview import preview
+from make_workspace_preview import preview, DEMO_NOTE
 
 class PreviewContractTests(unittest.TestCase):
     def test_preview_bundle(self):
@@ -17,11 +17,12 @@ class PreviewContractTests(unittest.TestCase):
             self.assertIn('href="canvas/hierarchy.html"', (output / "index.html").read_text(encoding="utf-8"))
             self.assertEqual(set(manifest["sha256"]), {
                 "index.html", "canvas/hierarchy.html", "canvas/unified.html", "canvas/index.html",
-                "canvas/decisions.html", "dashboard/index.html"})
+                "canvas/decisions.html", "dashboard/index.html", DEMO_NOTE})
             for name, digest in manifest["sha256"].items():
                 self.assertEqual(hashlib.sha256((output / name).read_bytes()).hexdigest(), digest)
             self.assertEqual({p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()},
                              set(manifest["sha256"]) | {"README.txt", "manifest.json"})
+            self.assertIn("Workspace planning note", (output / DEMO_NOTE).read_text(encoding="utf-8"))
             self.assertIn("SYNTHETIC", (output / "canvas/hierarchy.html").read_text(encoding="utf-8"))
             with self.assertRaises(ValueError):
                 preview(output)
