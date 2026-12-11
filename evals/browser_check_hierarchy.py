@@ -317,7 +317,26 @@ def main(screenshots=None):
                     return null;
                 }""",edge_id)
                 assert wire_point is not None, "No clickable point on draft wire"
-                page.mouse.dblclick(wire_point["x"],wire_point["y"])
+                # Reproduce the collision intentionally: first select the edge,
+                # measure the revealed endpoint handles, then deselect it.
+                page.mouse.click(wire_point["x"],wire_point["y"])
+                expect(page.locator(".endpoint-handle")).to_have_count(2)
+                candidates=page.locator(".endpoint-handle").evaluate_all("""dots=>dots.map(dot=>{
+                    const b=dot.getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2};
+                })""")
+                node(did).click()
+                expect(page.locator(".endpoint-handle")).to_have_count(0)
+                collision=page.evaluate("""({id,candidates})=>candidates.find(q=>{
+                    const hit=document.elementFromPoint(q.x,q.y);
+                    return hit?.dataset.hitEdge===id;
+                })||null""",{"id":edge_id,"candidates":candidates})
+                assert collision is not None, "No visible endpoint/line overlap for regression"
+                # Do not force events or choose a point away from the handles.
+                # A single click must select without changing the hit target.
+                page.mouse.click(collision["x"],collision["y"])
+                expect(page.locator(".endpoint-handle[data-wait-for-exit='true']")).to_have_count(1)
+                assert page.evaluate("""q=>document.elementFromPoint(q.x,q.y)?.dataset.hitEdge""",collision)==edge_id
+                page.mouse.dblclick(collision["x"],collision["y"])
                 handle=page.locator(".reroute-handle")
                 expect(handle).to_have_count(1)
                 old_point=handle.get_attribute("cy")
