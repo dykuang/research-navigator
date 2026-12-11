@@ -194,7 +194,7 @@ function exportCanonical(operation){
  const reason=$("canonical-reason").value.trim();if(reason.length<8){notice("Provide a meaningful reason (at least 8 characters)");return}
  const k=e.provenance.key,params={source:k.from,target:k.to,relation:k.type};
  if(operation==="replace-relation"){Object.assign(params,{new_source:$("canonical-source").value,new_target:$("canonical-target").value,new_relation:$("canonical-type").value});if(!params.new_source||!params.new_target||params.new_source===params.new_target){notice("Choose distinct active canonical endpoints");return}if(params.new_source===params.source&&params.new_target===params.target&&params.new_relation===params.relation){notice("No change to export");return}}
- downloadJSON({operation,params,reason,expected_revision:graph.project_revision},"canonical-relation-proposal.json");notice("Proposal exported, not applied · queue with workspace_handoff.py ROOT queue-file --file FILE --confirm")
+ downloadJSON({project_id:graph.project_id,proposal:{operation,params,reason,expected_revision:graph.project_revision}},"canonical-relation-proposal.json");notice("Proposal exported, not applied · queue with workspace_handoff.py ROOT queue-file --file FILE --confirm")
 }
 $("canonical-replace").onclick=()=>exportCanonical("replace-relation");$("canonical-unlink").onclick=()=>exportCanonical("unlink-relation");
 $("edge-disconnect").onclick=()=>disconnectEdge(selectedWire);
