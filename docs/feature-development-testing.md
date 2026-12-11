@@ -25,7 +25,7 @@ git worktree add -b test/v0.9 ../research-navigator-v09 origin/feat/v0.9-hierarc
 cd ../research-navigator-v09
 python -m compileall -q scripts evals
 python -m unittest discover -s evals -p "test_*.py" -v
-python -m pip install playwright==1.51.0
+python -m pip install playwright==1.66.0
 python -m playwright install chromium
 python evals/browser_check_hierarchy.py --screenshots ci-output/screenshots
 python evals/make_workspace_preview.py --output ci-output/preview
@@ -48,3 +48,6 @@ Record PR, branch, commit, tester, OS/browser, test date, scenario, expected and
 ## CI notes
 
 Push and PR events may both run; superseded runs in the same concurrency group are canceled. Manual workflow_dispatch is only available once the workflow exists on the default branch; until then use push or PR events and Actions reruns. The gate is a check, not a branch rule. Future versions may extend the fixture and browser journey; keep the workflow name and gate stable.
+
+### Runner compatibility
+Playwright 1.66.0 was observed installing Chromium successfully on Ubuntu 26.04 in the v0.6 regression workflow. The v0.9 workflow now uses that version and reports its toolchain. Keep browser installation separate from tests. A Windows-only WinError 10053 on an intentionally unauthorized loopback POST may be retried once by that security test; the response must still be HTTP 403 and state unchanged, or the test fails. No general CI retry or skipped security check is permitted.
