@@ -39,7 +39,7 @@ def main(screenshots=None):
                 page.goto(path.as_uri())
                 expect(node(VALIDATION)).to_be_visible()
                 expect(page.locator("#notice")).to_contain_text("Offline snapshot")
-                expect(page.locator("#lines path").first).to_be_attached()
+                expect(page.locator("#lines path[data-relation]").first).to_be_attached()
                 if screenshots:
                     page.screenshot(path=str(screenshots / "01-overview.png"))
                 node(VALIDATION).dblclick()
@@ -94,12 +94,47 @@ def main(screenshots=None):
                 page.locator("#ref").click()
                 expect(page.locator(".node.alias")).to_have_count(1)
                 assert_separate(target, page.locator(".node.alias"))
+                # Real node-editor UAT: create, edit, drag sockets, unlink, delete.
+                page.locator("#add-node").click()
+                page.locator("#palette-search").fill("evidence")
+                page.locator('#palette-list [data-type="EvidenceLink"]').click()
+                draft_node = page.locator(".node.draft")
+                expect(draft_node).to_have_count(1)
+                did = draft_node.get_attribute("data-id")
+                page.locator("#edit-title").fill("Synthetic planned evidence")
+                page.locator("#edit-desc").fill("Not a verified research finding")
+                page.locator("#edit-status").select_option("active")
+                page.locator("#edit-save").click()
+                expect(node(did)).to_contain_text("Synthetic planned evidence")
+                assert node(did).evaluate("(n) => n.style.getPropertyValue('--type-color')") != target.evaluate("(n) => n.style.getPropertyValue('--type-color')")
+                page.locator("#relation").select_option("supports")
+                def connect_draft():
+                    a = node(did).locator(".socket.out").bounding_box()
+                    b = target.locator(".socket.in").bounding_box()
+                    assert a is not None and b is not None
+                    page.mouse.move(a["x"] + a["width"]/2, a["y"] + a["height"]/2)
+                    page.mouse.down()
+                    page.mouse.move(b["x"] + b["width"]/2, b["y"] + b["height"]/2, steps=12)
+                    page.mouse.up()
+                    expect(page.locator('#lines path[data-relation="supports"][stroke-dasharray]')).to_have_count(1)
+                connect_draft()
+                page.locator("#link-list button").click()
+                expect(page.locator('#lines path[data-relation="supports"][stroke-dasharray]')).to_have_count(0)
+                connect_draft()
+                page.locator("#add-node").click()
+                page.locator('#palette-list [data-type="Note"]').click()
+                expect(page.locator(".node.draft")).to_have_count(2)
+                page.once("dialog", lambda d: d.accept())
+                page.locator("#remove").click()
+                expect(page.locator(".node.draft")).to_have_count(1)
                 assert load(root) == before, "Browser draft mutated scientific state"
                 with page.expect_download() as dl:
                     page.locator("#export").click()
                 dl.value.save_as(str(draft_file))
                 candidate = json.loads(draft_file.read_text(encoding="utf-8"))
                 assert candidate["hierarchy"]["parents"][ids["experiment"]] == gid
+                assert candidate["hierarchy"]["draft_nodes"][did]["title"] == "Synthetic planned evidence"
+                assert list(candidate["hierarchy"]["draft_edges"].values()) == [{"from":did,"to":ids["experiment"],"type":"supports"}]
                 if screenshots:
                     page.screenshot(path=str(screenshots / "03-draft.png"))
                 assert not errors, errors
@@ -129,6 +164,8 @@ def main(screenshots=None):
             page.locator('.node[data-id="' + EXPERIMENTS + '"]').dblclick()
             page.locator('.node[data-id="' + gid + '"]').dblclick()
             expect(page.locator('.node[data-id="' + ids["experiment"] + '"]')).to_be_visible()
+            expect(page.locator('.node[data-id="' + did + '"]')).to_contain_text("Synthetic planned evidence")
+            expect(page.locator('#lines path[data-relation="supports"][stroke-dasharray]')).to_have_count(1)
             browser.close()
     print("Hierarchy browser UAT: PASS (temporary project removed)")
 
