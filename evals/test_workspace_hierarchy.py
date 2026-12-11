@@ -109,6 +109,25 @@ class HierarchyTests(unittest.TestCase):
                 invalid=copy.deepcopy(updated);mutation(invalid)
                 with self.assertRaises(ResearchError):validate(invalid,graph)
 
+    def test_optional_edge_properties_preserve_authority(self):
+        link="draft-link:"+"5"*32
+        self.doc["draft_edges"]={link:{"from":G,"to":B,"type":"precedes",
+                                      "label":"Plan","rationale":"Not verified","status":"active"}}
+        before=copy.deepcopy(self.graph)
+        edge=next(e for e in project(self.graph,self.doc)["edges"] if e["id"]==link)
+        self.assertEqual(edge["label"],"Plan")
+        self.assertEqual(edge["rationale"],"Not verified")
+        self.assertEqual(edge["status"],"active")
+        self.assertFalse(edge["provenance"]["scientifically_verified"])
+        self.assertEqual(self.graph,before)
+        for mutation in [lambda d:d["draft_edges"][link].update(label="x"*121),
+                         lambda d:d["draft_edges"][link].update(rationale="x"*2001),
+                         lambda d:d["draft_edges"][link].update(status="verified"),
+                         lambda d:d["draft_edges"][link].update(verified=True),
+                         lambda d:d["draft_edges"][link].update(to=G)]:
+            invalid=copy.deepcopy(self.doc);mutation(invalid)
+            with self.assertRaises(ResearchError):validate(invalid,self.graph)
+
     def test_invalid_documents(self):
         for mutate in [lambda d:d["parents"].update({G:H}),
                        lambda d:d["parents"].update({G:"missing"}),
