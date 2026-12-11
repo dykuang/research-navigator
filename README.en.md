@@ -54,6 +54,16 @@ Replace `shared` consistently with `codex` or `deepseek` for a dedicated install
 
 See the [DSH guide](references/harnesses/deepseek.md) and [Harness contract](references/harnesses/contract.md) for activation and fallback details.
 
+## v0.9 hierarchical workspace (development)
+Grilling is optional. Open a blank canvas, insert an editable starter template, import a current confirmed Brief, or resume an existing workspace. Both entry paths preserve the same canonical research authority.
+
+```bash
+python scripts/workspace_blueprint.py PROJECT_ROOT open
+# For a new project, explicitly provide --name "Project name".
+```
+
+Open `research/canvas/hierarchy.html`. Use Shift+A to add nodes, Shift-click to select multiple cards, drag sockets to connect, and double-click a group to enter its scope. Node parameters reference project Markdown files; Undo/Redo and scope cameras are supported. Export and apply the reviewed workspace candidate before rebuilding; scientific writes still require approval. Generate an independent Canvas Blueprint with `workspace_blueprint.py PROJECT_ROOT build-plan`. See [v0.9 guide](references/hierarchical-workspace-v09.md). This is development functionality, not a published release.
+
 ## Quick start
 
 Open the actual research project in the Agent, not the Skill source directory. Explicitly load `research-navigator`, then ask:
