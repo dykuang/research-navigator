@@ -13,9 +13,10 @@ class PreviewContractTests(unittest.TestCase):
             preview(output)
             manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
             self.assertIs(manifest["synthetic"], True)
-            self.assertEqual(manifest["entrypoint"], "canvas/hierarchy.html")
+            self.assertEqual(manifest["entrypoint"], "index.html")
+            self.assertIn('href="canvas/hierarchy.html"', (output / "index.html").read_text(encoding="utf-8"))
             self.assertEqual(set(manifest["sha256"]), {
-                "canvas/hierarchy.html", "canvas/unified.html", "canvas/index.html",
+                "index.html", "canvas/hierarchy.html", "canvas/unified.html", "canvas/index.html",
                 "canvas/decisions.html", "dashboard/index.html"})
             for name, digest in manifest["sha256"].items():
                 self.assertEqual(hashlib.sha256((output / name).read_bytes()).hexdigest(), digest)
