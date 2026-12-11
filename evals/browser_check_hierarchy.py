@@ -203,6 +203,89 @@ def main(screenshots=None):
                 note_id=note.get_attribute("data-id")
                 assert note_id != did
                 note=node(note_id)
+                # Direct edge operations: use the rendered hit path, not a node's text.
+                page.locator("#frame-all").click()
+                wire=page.locator('#lines path[data-relation="supports"][stroke-dasharray]')
+                edge_id=wire.get_attribute("data-edge-id")
+                def hit_point(edge):
+                    point=page.evaluate("""id=>{
+                        const p=[...document.querySelectorAll('.edge-hit')].find(e=>e.dataset.hitEdge===id);
+                        const length=p.getTotalLength(),matrix=p.getScreenCTM();
+                        for(let i=3;i<18;i++){
+                            const q=p.getPointAtLength(length*i/20).matrixTransform(matrix);
+                            if(document.elementFromPoint(q.x,q.y)===p)return {x:q.x,y:q.y};
+                        }
+                        return null;
+                    }""",edge)
+                    assert point is not None, "No clickable point on wire"
+                    return point
+                point=hit_point(edge_id)
+                page.mouse.click(point["x"],point["y"],button="right")
+                expect(page.locator("#edge-menu")).to_be_visible()
+                expect(page.locator("#menu-disconnect")).to_be_enabled()
+                page.locator("#menu-edit").click()
+                expect(page.locator("#edge-editor")).to_be_visible()
+                page.locator("#edge-type").select_option("motivates")
+                page.locator("#edge-label").fill("Planned support")
+                page.locator("#edge-rationale").fill("Testable, not verified.")
+                page.locator("#edge-status").select_option("active")
+                page.locator("#edge-save").click()
+                expect(page.locator('#lines path[data-relation="motivates"][stroke-dasharray]')).to_have_count(1)
+                expect(page.locator("#edge-labels")).to_contain_text("Planned support")
+                page.locator("#edge-type").select_option("supports")
+                page.locator("#edge-save").click()
+                # Reconnect one endpoint by dragging the selected wire handle.
+                def drag_endpoint(side, destination):
+                    a=page.locator('.endpoint-handle[data-endpoint="'+side+'"]').bounding_box()
+                    b=destination.bounding_box()
+                    assert a is not None and b is not None
+                    page.mouse.move(a["x"]+a["width"]/2,a["y"]+a["height"]/2)
+                    page.mouse.down()
+                    page.mouse.move(b["x"]+b["width"]/2,b["y"]+b["height"]/2,steps=12)
+                    page.mouse.up()
+                drag_endpoint("to",note.locator(".socket.in"))
+                expect(page.locator("#edge-endpoints")).to_contain_text("→ Note")
+                drag_endpoint("to",target.locator(".socket.in"))
+                expect(page.locator("#edge-endpoints")).to_contain_text("→ Baseline comparison")
+                # Delete acts on the selected wire, never on the originating node.
+                point=hit_point(edge_id)
+                page.mouse.click(point["x"],point["y"],button="right")
+                page.locator("#menu-disconnect").click()
+                expect(wire).to_have_count(0)
+                expect(node(did)).to_have_count(1)
+                page.locator("#undo-edge").click()
+                expect(wire).to_have_count(1)
+                expect(page.locator("#edge-label")).to_have_value("Planned support")
+                # Drag off an endpoint into verified empty canvas to disconnect.
+                blank=page.evaluate("""()=>{
+                    const r=document.getElementById('stage').getBoundingClientRect();
+                    for(let y=r.bottom-25;y>r.top+20;y-=30)for(let x=r.right-25;x>r.left+20;x-=30){
+                        const p=document.elementFromPoint(x,y);
+                        if(p&&p.closest('#stage')&&!p.closest('.node,.edge-hit,.endpoint-handle,.reroute-handle,#edge-labels'))return {x,y};
+                    }
+                    return null;
+                }""")
+                assert blank is not None
+                a=page.locator('.endpoint-handle[data-endpoint="to"]').bounding_box()
+                assert a is not None
+                page.mouse.move(a["x"]+a["width"]/2,a["y"]+a["height"]/2)
+                page.mouse.down()
+                page.mouse.move(blank["x"],blank["y"],steps=12)
+                page.mouse.up()
+                expect(wire).to_have_count(0)
+                page.locator("#undo-edge").click()
+                expect(wire).to_have_count(1)
+                # Keyboard disconnect must preserve nodes and metadata on undo.
+                point=hit_point(edge_id)
+                page.mouse.click(point["x"],point["y"])
+                page.keyboard.press("Delete")
+                expect(wire).to_have_count(0)
+                expect(node(did)).to_have_count(1)
+                page.locator("#undo-edge").click()
+                expect(wire).to_have_count(1)
+                if screenshots:
+                    page.screenshot(path=str(screenshots / "06-edge-properties.png"))
+                page.locator("#fit").click()
                 page.once("dialog", lambda d: d.accept("Temporary ungroup test"))
                 page.locator("#add").click()
                 temp_group=page.locator(".node.Group").filter(has_text="Temporary ungroup test")
@@ -259,7 +342,9 @@ def main(screenshots=None):
                 assert candidate["hierarchy"]["layout"][did] != candidate["hierarchy"]["layout"][ids["experiment"]]
                 assert len(candidate["hierarchy"]["wire_routes"][edge_id]["points"])==1
                 links=list(candidate["hierarchy"]["draft_edges"].values())
-                assert {"from":did,"to":ids["experiment"],"type":"supports"} in links
+                edited=next(e for e in links if e["from"]==did)
+                assert edited == {"from":did,"to":ids["experiment"],"type":"supports",
+                                  "label":"Planned support","rationale":"Testable, not verified.","status":"active"}
                 assert {"from":gid,"to":peer_id,"type":"precedes"} in links
                 assert len(links)==2
                 if screenshots:
@@ -297,6 +382,7 @@ def main(screenshots=None):
             assert page.locator('.node[data-id="' + did + '"]').evaluate("(n)=>parseFloat(n.style.left)") == candidate["hierarchy"]["layout"][did]["x"]
             expect(page.locator('#lines path[data-relation="supports"][stroke-dasharray]')).to_have_count(1)
             expect(page.locator('#lines path[data-relation="supports"][stroke-dasharray]')).to_have_attribute("data-manual","true")
+            expect(page.locator("#edge-labels")).to_contain_text("Planned support")
             browser.close()
     print("Hierarchy browser UAT: PASS (temporary project removed)")
 
