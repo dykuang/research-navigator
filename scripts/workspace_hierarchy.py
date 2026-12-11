@@ -42,6 +42,27 @@ DRAFT_TYPES = tuple(k for k in NODE_TYPES if k != "Group")
 DRAFT_RELATIONS = ("depends-on", "tests", "supports", "contradicts",
                    "implements", "references", "motivates", "precedes")
 DRAFT_STATUS = ("created", "inactive", "active", "blocked", "completed")
+# Conservative source-role constraints for newly authored planning relations.
+# Existing legacy links remain readable; unrecognized canonical node types
+# are not restricted by a guessed semantic category.
+PORT_SOURCE_TYPES = {
+    "tests": ("ExperimentPath","Experiment","ExperimentRun","Group"),
+    "implements": ("Method","Artifact","Experiment","ExperimentRun","Task","Group"),
+}
+def check_new_port_links(current,candidate,graph):
+    types={n["id"]:n.get("type") for n in graph["nodes"]}
+    types.update({i:n["type"] for i,n in candidate.get("draft_nodes",{}).items()})
+    types.update({i:"Group" for i in candidate["containers"]})
+    previous=current.get("draft_edges",{})
+    for ident,edge in candidate.get("draft_edges",{}).items():
+        old=previous.get(ident,{})
+        if all(old.get(k)==edge[k] for k in ("from","to","type")):
+            continue
+        allowed=PORT_SOURCE_TYPES.get(edge["type"])
+        source=types.get(edge["from"])
+        if allowed and source in NODE_TYPES and source not in allowed:
+            raise ResearchError("Incompatible planning output type for "+edge["type"]+": "+str(source))
+
 
 # Fields are workspace annotations, not canonical claims or observations.
 # Registry values are [stable key, label, placeholder]; all values are text
@@ -118,7 +139,7 @@ def validate(doc, graph):
         if not ok:
             raise ResearchError(msg)
     require(isinstance(doc, dict) and set(empty(None)) <= set(doc)
-            and not set(doc) - set(empty(None)) - {"draft_nodes", "draft_edges", "node_details", "layout", "wire_routes"}, "Invalid hierarchy fields")
+            and not set(doc) - set(empty(None)) - {"draft_nodes", "draft_edges", "node_details", "layout", "wire_routes", "cameras"}, "Invalid hierarchy fields")
     require(doc["schema_version"] == SCHEMA and doc["project_id"] == graph["project_id"], "Hierarchy schema/project mismatch")
     require(type(doc["revision"]) is int and doc["revision"] >= 0, "Invalid hierarchy revision")
     groups, parents, refs = (doc[k] for k in ("containers", "parents", "references"))
@@ -156,8 +177,9 @@ def validate(doc, graph):
     details = doc.get("node_details", {})
     layout = doc.get("layout", {})
     routes = doc.get("wire_routes", {})
-    require(all(isinstance(x, dict) for x in (details, layout, routes)), "Invalid workspace view collections")
-    require(sum(map(len, (groups, parents, refs, drafts, links, details, layout, routes))) <= MAX_ROWS, "Hierarchy too large")
+    cameras = doc.get("cameras", {})
+    require(all(isinstance(x, dict) for x in (details, layout, routes, cameras)), "Invalid workspace view collections")
+    require(sum(map(len, (groups, parents, refs, drafts, links, details, layout, routes, cameras))) <= MAX_ROWS, "Hierarchy too large")
     types = {n["id"]: n.get("type", "Note") for n in graph["nodes"]}
     types.update({i:n["type"] for i,n in drafts.items()})
     types.update({i:"Group" for i in groups})
@@ -178,6 +200,11 @@ def validate(doc, graph):
     for ident, p in layout.items():
         require(ident in owners or ident in refs, "Unknown layout placement")
         require(point(p), "Invalid layout coordinate")
+    for scope, camera in cameras.items():
+        require(scope == "root" or scope in owners, "Unknown camera scope")
+        require(isinstance(camera, dict) and set(camera) == {"x","y","z"}, "Invalid camera")
+        require(point({"x":camera["x"],"y":camera["y"]}) and type(camera["z"]) in (int,float)
+                and math.isfinite(camera["z"]) and .15 <= camera["z"] <= 4, "Invalid camera coordinates")
     edge_ids = {e["id"] for e in graph["edges"] if isinstance(e.get("id"),str)} | set(links)
     for ident, route in routes.items():
         require(ident in edge_ids, "Unknown wire route")
@@ -206,25 +233,31 @@ def read(root, graph):
     p = registry_path(root)
     return validate(read_json(p) if p.exists() else empty(graph["project_id"]), graph)
 
+def save_locked(root, graph, candidate, *, expected_revision, expected_research_revision):
+    """Caller must hold the existing workspace lock; never acquire it twice."""
+    current = read(root, graph)
+    if (type(expected_revision) is not int or type(expected_research_revision) is not int
+            or current["revision"] != expected_revision
+            or graph["project_revision"] != expected_research_revision):
+        raise ResearchError("Stale hierarchy or research revision; rebuild and review")
+    validate(candidate, graph)
+    check_new_port_links(current,candidate,graph)
+    if candidate["revision"] != expected_revision:
+        raise ResearchError("Candidate revision mismatch")
+    # Reject symlink escapes even for references whose file does not exist yet.
+    for profile in candidate.get("node_details", {}).values():
+        for relative in profile["documents"]:
+            resolve_document(root, relative)
+    updated = dict(candidate, revision=expected_revision + 1)
+    atomic_json(registry_path(root), updated)
+    return updated
+
 def save(root, candidate, *, expected_revision, expected_research_revision):
     from unified_graph import unified_graph
     with workspace_lock(root):
-        graph = unified_graph(root)
-        current = read(root, graph)
-        if (type(expected_revision) is not int or type(expected_research_revision) is not int
-                or current["revision"] != expected_revision
-                or graph["project_revision"] != expected_research_revision):
-            raise ResearchError("Stale hierarchy or research revision; rebuild and review")
-        validate(candidate, graph)
-        if candidate["revision"] != expected_revision:
-            raise ResearchError("Candidate revision mismatch")
-        # Reject symlink escapes even for references whose file does not exist yet.
-        for profile in candidate.get("node_details", {}).values():
-            for relative in profile["documents"]:
-                resolve_document(root, relative)
-        updated = dict(candidate, revision=expected_revision + 1)
-        atomic_json(registry_path(root), updated)
-        return updated
+        return save_locked(root, unified_graph(root), candidate,
+                           expected_revision=expected_revision,
+                           expected_research_revision=expected_research_revision)
 
 def project(graph, doc, scope=None):
     validate(doc, graph)

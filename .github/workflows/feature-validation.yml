@@ -64,7 +64,9 @@ jobs:
           python -m playwright --version
           cat /etc/os-release
       - name: Hierarchy user journey
-        run: python evals/browser_check_hierarchy.py --screenshots ci-output/screenshots
+        run: |
+          python evals/browser_check_hierarchy.py --screenshots ci-output/screenshots
+          python evals/browser_check_workspace_completion.py --screenshots ci-output/screenshots
       - name: Legacy and unified browser regressions
         run: |
           python evals/browser_check_unified.py

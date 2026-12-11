@@ -2,6 +2,14 @@
 
 Current releases are listed on [GitHub Releases](https://github.com/dykuang/research-navigator/releases). Development snapshots and original detailed notes are preserved in [docs/development-history.md](docs/development-history.md); roadmaps and acceptance reports remain in [docs/](docs/). Entries marked Unreleased are integrated into main but have no corresponding official release.
 
+## Unreleased — v0.9 · Hierarchical Research Workspace
+
+- Hierarchical, typed research nodes, groups, draft graph and Markdown references; offline canvas, routing, reroute points and edge properties.
+- Canvas-first blank entry and editable starter templates without Grilling; optional current confirmed Brief import and independent Canvas Blueprint export.
+- Revision-checked workspace drafts, bounded Undo/Redo, multi-selection and grouping, saved scope cameras, conservative port constraints.
+- Controlled canonical promotion and safe relation replacement proposals; explicit terminal approval and reconciliation preserve scientific authority.
+- Feature-branch CI and synthetic previews. Completion branch validation and installed-client acceptance remain separate release gates.
+
 ## Unreleased — v0.8 · Progressive Research Workspace & Lineage
 
 - Repaired reciprocal navigation and added stage-based, progressively disclosed workspace, semantic node ordering and clearer relation lines.

@@ -7,6 +7,12 @@ description: Use when a student or advisor wants to initiate, scope, investigate
 
 面向学生和导师的交互式科研工作流 Skill。**五个研究模块共享一个状态与证据系统**，可并行、回退、跨会话恢复；不要把它当作五次孤立问答。默认使用中文，保留学术术语的英文原文。
 
+## v0.9 · 双入口研究工作台（Canvas-first / Conversation-first）
+- 用户可直接进入画布，创建空白项目、选择可编辑模板、导入已确认 Brief 或继续已有工作区。**Grilling 永远不是画布的前置条件**；只有用户要求访谈时才启动。读取 [v0.9 工作台协议](references/hierarchical-workspace-v09.md) 后再执行相关命令。
+- 直接入口：`python scripts/workspace_blueprint.py PROJECT_ROOT open`；若为新项目，经明确授权附加 `--name "项目名"`。打开 `research/canvas/hierarchy.html`。用户要求空白画布时不要自动添加模板。需要模板或 Brief 导入时，先预览并确认；未回答的问题不得作为已确认内容。
+- 使用 `workspace_hierarchy.py` 的版本校验候选文件管理节点、边、层级、参数和文档引用；不直接写 hierarchy.json。保存后明确重建 HTML。生成独立画布蓝图使用 `workspace_blueprint.py PROJECT_ROOT build-plan`，不覆盖 Blueprint Lite，也不把草稿当作科研证据。
+- 草稿晋升、正式关系修改使用 `workspace_handoff.py` 与现有终端审批队列；只有实际批准后才能关联正式实体。禁止把浏览器编辑、Agent 建议或规划状态等同于科学确认。详见上述协议。
+ 
 ## v0.2 开发分支新增能力（#2–#5）
 
 读现有项目时先检查 `research/state/project.json` 的 schema 版本。旧版 v0.1 项目可只读访问，任何修改之前须经用户同意运行 `python scripts/migrate_state.py preview PROJECT_ROOT` 然后 `apply`，生成备份；事务异常时停止操作并运行 `recover`。不能跳过校验手动写 JSON。
@@ -69,7 +75,7 @@ Grilling 每道题必须允许用户拒绝已有备选项并给出**其他／自
    python /PATH/TO/research-navigator/scripts/update_project.py init /PROJECT/ROOT --name '研究项目名称' --question '初始研究想法（可留空）'
    ```
 4. 根据用户当前需要，选择模块参考文档 `references/modules/*.md`，同时使用 `references/interaction-protocol.md` 与 `references/evidence-policy.md`。**按需加载**；不要把五模块全塞进一次长访谈。
-5. 维护决策树 **frontier**：根据已解决前提挑选每轮 2–5 个相互独立、高价值的问题；每个问题说清原因、选项及取舍、Agent 推荐与依据、不确定时最便宜的验证方式。用户负责最终决策；Agent 负责可独立调查的事实。
+5. 仅在用户选择对话式研究/Grilling 时维护决策树 **frontier**；Canvas-first 用户先进入画布，允许直接编辑其蓝图，按需提出问题而不阻塞操作：根据已解决前提挑选每轮 2–5 个相互独立、高价值的问题；每个问题说清原因、选项及取舍、Agent 推荐与依据、不确定时最便宜的验证方式。用户负责最终决策；Agent 负责可独立调查的事实。
 6. 用户确认具体定义后立即更新 `CONTEXT.md`（**只存规范术语定义**），并记录相应实体/决策/来源；对昂贵、难逆转、具有真实权衡的决定才创建 ADR。
 7. 每次重要决策或观察都经脚本持久化；运行验证、按 v0.6.1 画布生命周期检查更新（不强制生成 HTML）。报告「新确定｜仍不确定｜等待用户确认｜Agent 能自行做｜建议下一步」，最多五项。只读问答无需写盘，不得谎称已经保存。
 
@@ -176,7 +182,7 @@ In DeepSeek Harness (DSH), explicitly load the research-navigator skill, then fo
 
 ## v0.6.1 development · Conversation-first Canvas lifecycle
 
-After explicit Skill activation, start or resume the user's research in chat. No HTML is required. Read `references/canvas-lifecycle-v061.md`. After a confirmed, persisted scientific or interview change (including normal mode), run `python scripts/canvas_lifecycle.py PROJECT_ROOT status`. With no filesystem access, explain the possible next action and provide commands; do not claim execution or persistence.
+After explicit Skill activation, respect the user's chosen entry mode. Chat-first users start or resume research in chat; canvas-first users may open the hierarchical workspace immediately. No HTML or Grilling is required for chat-only work, and no interview is required to open a canvas. Read `references/canvas-lifecycle-v061.md`. After a confirmed, persisted scientific or interview change (including normal mode), run `python scripts/canvas_lifecycle.py PROJECT_ROOT status`. With no filesystem access, explain the possible next action and provide commands; do not claim execution or persistence.
 
 - If `preview.should_offer` is true, explain `why_now` and the node/edge summary in plain language. Offer generate now, later, never proactively ask, or preview only. Record an actual presented offer with `offer --structure FINGERPRINT` (from preview). Do not run offer on every chat turn or repeat an unanswered pending offer. Preview is read-only. Do not interrupt a pending scientific confirmation with an unrelated canvas choice.
 - After the user's actual choice, use `decide defer --structure FINGERPRINT --confirm`, `decide never --confirm`, or `generate --confirm`. Do not infer consent from an offered option, an async acknowledgement, or an actor flag. Explicit manual generation remains available regardless of preference. A separate explicit choice enables `decide on-change --confirm`; default is manual. `decide manual --confirm` disables automatic updates.
@@ -187,7 +193,7 @@ After explicit Skill activation, start or resume the user's research in chat. No
 
 Use `references/research-evolution-v07.md` when the user wants to explore,
 reconsider, fall back, split, compare, recover or recombine research ideas.
-Conversation stays primary; do not force all spontaneous ideas into science.
+Respect the user's chosen conversation or canvas entry; do not force all spontaneous ideas into science.
 
 - "只是个想法"/"先记一下": with permission use `research_scratchpad.py ROOT add --text ...`; edit using the actual draft revision. Discard only unpromoted drafts after confirmation; promotion requires separate confirmation and creates an unverified candidate. Do not present drafts as tasks/evidence. Do not export draft text into HTML.
 - "回到上周"/"改一下假设": list checkpoints and actual entity IDs, compare using `research_diff.py ROOT --from-checkpoint ID`. Explain what changed and which records require review. Fallback derives a new candidate; it never restores old JSON, deletes later runs or executes a Git reset. If a requested historical anchor is absent, say so; do not reconstruct missing state.
