@@ -34,6 +34,27 @@ class HierarchyTests(unittest.TestCase):
         self.assertEqual(inner["external_edges"][0]["visible_endpoint"],A)
         self.assertEqual(next(n for n in inner["nodes"] if n["id"]==R)["canonical_ref"],B)
         self.assertEqual(self.graph,before)
+    def test_draft_nodes_and_links_are_separate_from_canonical_graph(self):
+        d="draft:"+"1"*32
+        link="draft-link:"+"2"*32
+        self.doc["draft_nodes"]={d:{"type":"EvidenceLink","title":"Planned evidence",
+                                   "description":"Not verified","status":"created"}}
+        self.doc["draft_edges"]={link:{"from":d,"to":A,"type":"supports"}}
+        self.doc["parents"][d]=H
+        before=copy.deepcopy(self.graph)
+        projected=project(self.graph,self.doc,H)
+        self.assertTrue(next(n for n in projected["nodes"] if n["id"]==d)["draft"])
+        edge=next(e for e in projected["edges"] if e["id"]==link)
+        self.assertTrue(edge["draft"])
+        self.assertFalse(edge["provenance"]["scientifically_verified"])
+        self.assertEqual(self.graph,before)
+        for mutate in [lambda v:v["draft_nodes"][d].update(status="experimentally-supported"),
+                       lambda v:v["draft_edges"][link].update(to="missing"),
+                       lambda v:v["draft_edges"][link].update(to=d),
+                       lambda v:v["draft_edges"].update({"draft-link:"+"3"*32:v["draft_edges"][link]})]:
+            candidate=copy.deepcopy(self.doc);mutate(candidate)
+            with self.assertRaises(ResearchError):validate(candidate,self.graph)
+
     def test_invalid_documents(self):
         for mutate in [lambda d:d["parents"].update({G:H}),
                        lambda d:d["parents"].update({G:"missing"}),
