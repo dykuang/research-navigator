@@ -17,6 +17,8 @@ def build_dashboard_page(root, *, unified_available=True):
     src=template.read_text(encoding="utf-8")
     if not unified_available:
         src=src.replace('href="../canvas/unified.html" id="canvasNav"', 'href="../canvas/index.html" id="canvasNav"')
+    if unified_available and (p["root"]/"research"/"canvas"/"hierarchy.html").is_file():
+        src=src.replace('<a class="navbtn" href="../canvas/unified.html"', '<a class="navbtn" href="../canvas/hierarchy.html" id="hierarchyNav" style="display:block;text-decoration:none"><b>★</b> Research Node Editor (v0.9)</a><a class="navbtn" href="../canvas/unified.html"',1)
     from rich_text import inject
     atomic_text(p["dash"],inject(src.replace("__EMBEDDED_STATE_JSON__",embedded_json(payload))))
     return p["dash"]
