@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from rn_core import ResearchError, init_project, add_item, load
-from workspace_hierarchy import empty, validate, project, read, save
+from workspace_hierarchy import empty, validate, project, read, save, initialize_note, document_refs, safe_document_path
 from unified_graph import unified_graph
 from build_hierarchy_canvas import build_hierarchy
 
@@ -77,6 +77,37 @@ class HierarchyTests(unittest.TestCase):
         self.assertEqual(self.doc["parents"][A],H)
         self.assertEqual(self.doc["references"][R]["target"],B)
         self.assertEqual(self.graph,before)
+
+    def test_typed_content_paths_and_layout(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)/"project"
+            init_project(root,"Synthetic content")
+            item=add_item(root,kind="Idea",title="Toy idea",module="topic")
+            graph=unified_graph(root)
+            ident="item:"+item["id"]
+            doc=read(root,graph)
+            before=load(root)
+            note="research/workspace/notes/idea.md"
+            doc["node_details"]={ident:{"summary":"Toy summary","fields":{"core_idea":"Toy approach","risk":"Unknown"},"documents":[note]}}
+            doc["layout"]={ident:{"x":-12.5,"y":210}}
+            updated=save(root,doc,expected_revision=0,expected_research_revision=graph["project_revision"])
+            self.assertEqual(document_refs(root,updated)[note],"missing")
+            file=initialize_note(root,ident,note)
+            self.assertIn("Toy approach",file.read_text(encoding="utf-8"))
+            self.assertEqual(document_refs(root,updated)[note],"available")
+            original=file.read_bytes()
+            with self.assertRaises(FileExistsError):initialize_note(root,ident,note)
+            self.assertEqual(file.read_bytes(),original)
+            self.assertEqual(read(root,graph)["layout"][ident]["x"],-12.5)
+            self.assertEqual(load(root),before)
+            for unsafe in ("../outside.md","/absolute.md","C:/file.md","https://host/a.md","a/../b.md","a\\\\b.md","a.txt","a/%2e%2e.md"):
+                self.assertFalse(safe_document_path(unsafe),unsafe)
+            for mutation in [lambda d:d["node_details"][ident]["fields"].update(unknown="bad"),
+                             lambda d:d["node_details"][ident].update(documents=["../bad.md"]),
+                             lambda d:d["layout"][ident].update(x=float("inf")),
+                             lambda d:d.update(wire_routes={"unknown":{"scope":None,"points":[{"x":0,"y":0}]}})]:
+                invalid=copy.deepcopy(updated);mutation(invalid)
+                with self.assertRaises(ResearchError):validate(invalid,graph)
 
     def test_invalid_documents(self):
         for mutate in [lambda d:d["parents"].update({G:H}),
