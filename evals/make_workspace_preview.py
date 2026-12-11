@@ -93,18 +93,28 @@ def preview(output):
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest)
             hashes[name] = hashlib.sha256(dest.read_bytes()).hexdigest()
+        # One unmistakable start page; preserve historical pages under canvas/.
+        landing = """<!doctype html><html lang="en"><meta charset="utf-8"><title>Research Navigator v0.9 Preview</title>
+<style>body{background:#20242a;color:#e4eaf1;font:16px system-ui;margin:8vh auto;max-width:720px;padding:24px}a{display:block;color:#b5d8ff;margin:16px 0}a.primary{background:#33577a;padding:18px;border-radius:8px;font-weight:bold;text-decoration:none}small{color:#acb8c5}</style>
+<h1>Research Navigator · v0.9 preview</h1><p>SYNTHETIC TEST DATA — not scientific evidence.</p>
+<a class="primary" href="canvas/hierarchy.html">Open Research Node Editor →</a>
+<p>Infinite canvas · typed nodes · draft links · nested subgraphs</p>
+<a href="canvas/unified.html">Unified editor (legacy)</a><a href="canvas/index.html">Classic canvas (legacy)</a><a href="dashboard/index.html">Project dashboard</a>
+<small>Offline preview. Draft changes are not canonical research results.</small></html>"""
+        (output / "index.html").write_text(landing, encoding="utf-8")
+        hashes["index.html"] = hashlib.sha256((output / "index.html").read_bytes()).hexdigest()
         (output / "README.txt").write_text(
             "SYNTHETIC TEST DATA — NOT SCIENTIFIC EVIDENCE\n"
-            "Extract the entire ZIP; open canvas/hierarchy.html in a browser.\n"
+            "Extract the entire ZIP; open index.html, then Open Research Node Editor.\n"
             "Try double-clicking Validation plan, then Experiment group.\n"
-            "Drag, zoom, inspect statuses and create a draft reference.\n"
+            "Shift+A adds a typed planning node. Drag output socket to input socket to link. Delete draft nodes or unlink via Inspector.\n"
             "Draft export does not update a real project. Do not import it into one.\n"
             "Unified and classic canvases are offline snapshots, not live Agent sessions.\n"
             "See manifest.json for the tested commit and file hashes.\n", encoding="utf-8")
         (output / "manifest.json").write_text(json.dumps({
             "synthetic": True, "commit": revision(),
             "github_run_id": os.environ.get("GITHUB_RUN_ID"),
-            "entrypoint": "canvas/hierarchy.html", "sha256": hashes,
+            "entrypoint": "index.html", "sha256": hashes,
         }, indent=2) + "\n", encoding="utf-8")
     return output
 
