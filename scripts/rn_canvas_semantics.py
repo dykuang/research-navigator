@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 SAFE_RELATIONS = ("depends-on", "member-of", "contributes-to", "tests", "implements")
 SAFE_STATUSES = ("to-be-determined", "ready-for-agent", "to-be-implemented", "in-progress")
 CANVAS_OPERATIONS = (
-    "add-item", "add-relation", "unlink-relation", "set-status",
+    "add-item", "add-relation", "unlink-relation", "replace-relation", "set-status",
     "add-branch", "add-milestone", "revise-criterion", "attach-milestone-evidence",
     "link-evidence",
     "archive-route", "begin-revival-review", "approve-revival-candidate",
@@ -43,6 +43,7 @@ def validate_extra(operation, args):
         "add-branch": {"title", "goal", "stop_conditions", "module", "next_action"},
         "add-milestone": {"title", "criteria", "module"},
         "unlink-relation": {"source", "target", "relation"},
+        "replace-relation": {"source", "target", "relation", "new_source", "new_target", "new_relation"},
         "revise-criterion": {"milestone_id", "criterion_id", "text"},
         "attach-milestone-evidence": {"milestone_id", "criterion_id", "evidence_id"},
         "link-evidence": {"claim_id", "evidence_id", "stance", "scope", "quality", "locator", "note"},
@@ -78,6 +79,15 @@ def validate_extra(operation, args):
             _text(args[key], key, 120)
         if args["relation"] not in SAFE_RELATIONS:
             raise ResearchError("cannot remove protected/archive provenance relations")
+    elif operation == "replace-relation":
+        if set(args) != allowed[operation]:
+            raise ResearchError("replace requires exact old and new relation identities")
+        for key in args:
+            _text(args[key], key, 120)
+        if args["relation"] not in SAFE_RELATIONS or args["new_relation"] not in SAFE_RELATIONS:
+            raise ResearchError("Protected relations require dedicated workflow")
+        if all(args[k] == args["new_"+k] for k in ("source","target","relation")):
+            raise ResearchError("No-op relation replacement")
     elif operation == "revise-criterion":
         if set(args) != {"milestone_id", "criterion_id", "text"}:
             raise ResearchError("criterion edit requires milestone, criterion and text")
@@ -229,6 +239,14 @@ def apply_to_state(state, clean, proposal_id="preview"):
             action = "relation-unlinked"
         result = row
         events.append(_event(action, a, proposal_id, reason, row))
+    elif op == "replace-relation":
+        # Both changes are simulated on the same private state and committed
+        # together by the existing proposal approval transaction.
+        old = {k:args[k] for k in ("source","target","relation")}
+        new = {k:args["new_"+k] for k in ("source","target","relation")}
+        _, removed = apply_to_state(state, {"operation":"unlink-relation","params":old,"reason":reason}, proposal_id)
+        result, added = apply_to_state(state, {"operation":"add-relation","params":new,"reason":reason}, proposal_id)
+        events.extend(removed+added)
     elif op == "set-status":
         item = _active(item_by_id(state, args["item_id"]))
         field, value = args["field"], args["value"]
