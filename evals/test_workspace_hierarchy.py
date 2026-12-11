@@ -55,6 +55,29 @@ class HierarchyTests(unittest.TestCase):
             candidate=copy.deepcopy(self.doc);mutate(candidate)
             with self.assertRaises(ResearchError):validate(candidate,self.graph)
 
+    def test_group_links_are_workspace_only_and_keep_original_endpoints(self):
+        link="draft-link:"+"4"*32
+        self.doc["draft_edges"]={link:{"from":G,"to":B,"type":"precedes"}}
+        before=copy.deepcopy(self.graph)
+        projected=project(self.graph,self.doc)
+        edge=next(e for e in projected["edges"] if e["id"]==link)
+        self.assertTrue(edge["group_link"])
+        self.assertTrue(edge["draft"])
+        self.assertEqual((edge["original_from"],edge["original_to"]),(G,B))
+        self.assertFalse(edge["provenance"]["scientifically_verified"])
+        self.assertEqual(self.graph,before)
+        bad=copy.deepcopy(self.doc)
+        bad["draft_edges"][link]["to"]=R
+        with self.assertRaises(ResearchError):validate(bad,self.graph)
+        # Ungroup must repair ownership and remove only links to the deleted group.
+        del self.doc["containers"][G]
+        self.doc["parents"][H]=None
+        del self.doc["draft_edges"][link]
+        validate(self.doc,self.graph)
+        self.assertEqual(self.doc["parents"][A],H)
+        self.assertEqual(self.doc["references"][R]["target"],B)
+        self.assertEqual(self.graph,before)
+
     def test_invalid_documents(self):
         for mutate in [lambda d:d["parents"].update({G:H}),
                        lambda d:d["parents"].update({G:"missing"}),
