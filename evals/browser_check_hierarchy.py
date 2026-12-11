@@ -74,20 +74,54 @@ def main(screenshots=None):
                             or a["y"] + a["height"] <= b["y"] or b["y"] + b["height"] <= a["y"]), (
                                 "Automatic placement overlaps existing card", a, b)
                 alias_before = node(ALIAS).bounding_box()
-                # Create a draft group and move a canonical node under it.
-                page.once("dialog", lambda d: d.accept("Synthetic draft group"))
-                page.locator("#add").click()
+                # Create a genuinely empty Group from the same node palette.
+                page.locator("#add-node").click()
+                page.locator('#palette-list [data-type="Group"]').click()
+                page.locator("#group-name").fill("Synthetic draft group")
+                page.locator("#group-rename").click()
                 group = page.locator(".node").filter(has_text="Synthetic draft group")
                 expect(group).to_be_visible()
                 gid = group.get_attribute("data-id")
                 assert_separate(group, node(ALIAS))
                 assert node(ALIAS).bounding_box() == alias_before, "Existing alias moved on group creation"
-                target.click()
-                page.locator("#parent").select_option(gid)
-                page.locator("#move").click()
+                expect(group).to_contain_text("Empty")
+                # Drop a real canonical node onto the group card (no force click).
+                def drop_into(source, destination):
+                    a, b = source.bounding_box(), destination.bounding_box()
+                    assert a is not None and b is not None
+                    page.mouse.move(a["x"]+45,a["y"]+35)
+                    page.mouse.down()
+                    page.mouse.move(b["x"]+b["width"]/2,b["y"]+b["height"]/2,steps=15)
+                    expect(destination).to_have_class(__import__("re").compile(r"\bdrop-target\b"))
+                    page.mouse.up()
+                drop_into(target, group)
                 expect(target).to_have_count(0)
+                expect(group).to_contain_text("1 children")
                 assert_separate(group, node(ALIAS))
                 assert node(ALIAS).bounding_box() == alias_before, "Existing alias moved on reparenting"
+                # A group is a valid explicit draft relation endpoint.
+                peer = page.locator(".node:not(.Group):not(.alias)").first
+                peer_id = peer.get_attribute("data-id")
+                def drag_link(source,destination):
+                    a = source.locator(".socket.out").bounding_box()
+                    b = destination.locator(".socket.in").bounding_box()
+                    assert a is not None and b is not None
+                    page.mouse.move(a["x"]+a["width"]/2,a["y"]+a["height"]/2)
+                    page.mouse.down()
+                    page.mouse.move(b["x"]+b["width"]/2,b["y"]+b["height"]/2,steps=12)
+                    page.mouse.up()
+                page.locator("#relation").select_option("precedes")
+                drag_link(group,peer)
+                expect(page.locator('#lines path[data-relation="precedes"][stroke-dasharray]')).to_have_count(1)
+                page.locator('#link-list select').select_option("motivates")
+                expect(page.locator('#lines path[data-relation="motivates"][stroke-dasharray]')).to_have_count(1)
+                page.locator("#link-list button").click()
+                expect(page.locator('#lines path[data-relation="motivates"][stroke-dasharray]')).to_have_count(0)
+                page.locator("#relation").select_option("precedes")
+                drag_link(group,peer)
+                expect(page.locator('#lines path[data-relation="precedes"][stroke-dasharray]')).to_have_count(1)
+                if screenshots:
+                    page.screenshot(path=str(screenshots / "04-group-links.png"))
                 group.dblclick()
                 expect(target).to_be_visible()
                 target.click()
@@ -124,6 +158,19 @@ def main(screenshots=None):
                 page.locator("#add-node").click()
                 page.locator('#palette-list [data-type="Note"]').click()
                 expect(page.locator(".node.draft")).to_have_count(2)
+                note=page.locator(".node.draft").filter(has_text="Note")
+                note_id=note.get_attribute("data-id")
+                page.once("dialog", lambda d: d.accept("Temporary ungroup test"))
+                page.locator("#add").click()
+                temp_group=page.locator(".node.Group").filter(has_text="Temporary ungroup test")
+                drop_into(note,temp_group)
+                expect(node(note_id)).to_have_count(0)
+                temp_group.click()
+                page.once("dialog", lambda d: d.accept())
+                page.locator("#remove").click()
+                expect(temp_group).to_have_count(0)
+                expect(node(note_id)).to_be_visible()
+                node(note_id).click()
                 page.once("dialog", lambda d: d.accept())
                 page.locator("#remove").click()
                 expect(page.locator(".node.draft")).to_have_count(1)
@@ -134,7 +181,10 @@ def main(screenshots=None):
                 candidate = json.loads(draft_file.read_text(encoding="utf-8"))
                 assert candidate["hierarchy"]["parents"][ids["experiment"]] == gid
                 assert candidate["hierarchy"]["draft_nodes"][did]["title"] == "Synthetic planned evidence"
-                assert list(candidate["hierarchy"]["draft_edges"].values()) == [{"from":did,"to":ids["experiment"],"type":"supports"}]
+                links=list(candidate["hierarchy"]["draft_edges"].values())
+                assert {"from":did,"to":ids["experiment"],"type":"supports"} in links
+                assert {"from":gid,"to":peer_id,"type":"precedes"} in links
+                assert len(links)==2
                 if screenshots:
                     page.screenshot(path=str(screenshots / "03-draft.png"))
                 assert not errors, errors
@@ -162,6 +212,7 @@ def main(screenshots=None):
             page.goto(path.as_uri())
             page.locator('.node[data-id="' + VALIDATION + '"]').dblclick()
             page.locator('.node[data-id="' + EXPERIMENTS + '"]').dblclick()
+            expect(page.locator('#lines path[data-relation="precedes"][stroke-dasharray]')).to_have_count(1)
             page.locator('.node[data-id="' + gid + '"]').dblclick()
             expect(page.locator('.node[data-id="' + ids["experiment"] + '"]')).to_be_visible()
             expect(page.locator('.node[data-id="' + did + '"]')).to_contain_text("Synthetic planned evidence")
