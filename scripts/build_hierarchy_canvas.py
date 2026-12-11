@@ -7,6 +7,8 @@ from unified_graph import unified_graph
 from workspace_hierarchy import read, NODE_TYPES, DRAFT_TYPES, DRAFT_RELATIONS, DRAFT_STATUS, NODE_FIELDS, document_refs
 from build_canvas import embedded_json
 from workspace_blueprint import template_rows
+from rn_canvas_semantics import SAFE_RELATIONS
+from rn_proposals import PUBLIC_ITEM_TYPES
 
 def build_hierarchy(root, *, preview=False):
     graph = unified_graph(root)
@@ -17,7 +19,7 @@ def build_hierarchy(root, *, preview=False):
         raise ResearchError("Invalid hierarchy template")
     dest = paths(root)["root"] / "research" / "canvas" / "hierarchy.html"
     from rich_text import inject
-    atomic_text(dest, inject(src.replace("__RN_HIERARCHY_JSON__", embedded_json({"graph":graph,"hierarchy":doc,"node_types":NODE_TYPES,"draft_types":DRAFT_TYPES,"draft_relations":DRAFT_RELATIONS,"draft_status":DRAFT_STATUS,"node_fields":NODE_FIELDS,"starter_template":template_rows(),"document_refs":document_refs(root, doc),"document_base":"../" if preview else "../../"}))))
+    atomic_text(dest, inject(src.replace("__RN_HIERARCHY_JSON__", embedded_json({"graph":graph,"hierarchy":doc,"node_types":NODE_TYPES,"draft_types":DRAFT_TYPES,"draft_relations":DRAFT_RELATIONS,"draft_status":DRAFT_STATUS,"node_fields":NODE_FIELDS,"starter_template":template_rows(),"safe_relations":SAFE_RELATIONS,"public_item_types":PUBLIC_ITEM_TYPES,"document_refs":document_refs(root, doc),"document_base":"../" if preview else "../../"}))))
     return dest
 
 if __name__ == "__main__":
