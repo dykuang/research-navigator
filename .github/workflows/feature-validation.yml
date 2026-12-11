@@ -1,0 +1,115 @@
+name: Feature branch validation and offline preview
+on:
+  push:
+    branches: ['feat/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rn-feature-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: utf-8
+jobs:
+  python:
+    name: Python ${{ matrix.python }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: '3.10'}
+          - {os: ubuntu-latest, python: '3.12'}
+          - {os: windows-latest, python: '3.12'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Compile
+        run: python -m compileall -q scripts evals
+      - name: Full unit and regression suite
+        run: python -m unittest discover -s evals -p "test_*.py" -v
+      - name: Historical research journeys
+        run: |
+          python evals/uat_v042_multiround.py
+          python evals/uat_v04_researcher_rounds.py
+          python evals/uat_v06_researcher.py
+        shell: bash
+  browser:
+    name: Chromium acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Hierarchy user journey
+        run: python evals/browser_check_hierarchy.py --screenshots ci-output/screenshots
+      - name: Legacy and unified browser regressions
+        run: |
+          python evals/browser_check_unified.py
+          python evals/browser_check_canvas.py
+          python evals/browser_check_canvas_semantic.py
+          python evals/browser_check_canvas_sessions.py
+          python evals/browser_check_v042.py
+      - name: Upload browser screenshots (including failures)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-screenshots-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ci-output/screenshots/
+          if-no-files-found: warn
+          retention-days: 14
+  preview:
+    name: Offline synthetic preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build preview (synthetic data only)
+        run: python evals/make_workspace_preview.py --output ci-output/preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: research-workspace-preview-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ci-output/preview/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Explain how to open preview
+        run: |
+          echo '### Synthetic offline preview' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Download the research-workspace-preview artifact, extract the entire ZIP, and open canvas/hierarchy.html. Preview generation alone is not proof of test success.' >> "$GITHUB_STEP_SUMMARY"
+  gate:
+    name: Feature branch test gate
+    if: ${{ always() }}
+    needs: [python, browser, preview]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all automated jobs to pass
+        env:
+          PYTHON_RESULT: ${{ needs.python.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+          PREVIEW_RESULT: ${{ needs.preview.result }}
+        run: |
+          printf 'Python: %s\nBrowser: %s\nPreview: %s\n' "$PYTHON_RESULT" "$BROWSER_RESULT" "$PREVIEW_RESULT"
+          test "$PYTHON_RESULT" = success && test "$BROWSER_RESULT" = success && test "$PREVIEW_RESULT" = success
