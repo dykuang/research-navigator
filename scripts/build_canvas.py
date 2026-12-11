@@ -52,6 +52,7 @@ def build_canvas(root, *, require_unified=False):
     try:
         build_unified(root)
         unified_available=True
+        html=html.replace('<a href="unified.html" id="unifiedNav">', '<a href="hierarchy.html" id="hierarchyNav">Research Node Editor (v0.9)</a> · <a href="unified.html" id="unifiedNav">',1)
     except (ResearchError, ValueError):
         if require_unified:
             raise
