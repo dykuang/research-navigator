@@ -40,6 +40,22 @@ def main(screenshots=None):
                 expect(node(VALIDATION)).to_be_visible()
                 expect(page.locator("#notice")).to_contain_text("Offline snapshot")
                 expect(page.locator("#lines path[data-relation]").first).to_be_attached()
+                # A backward wire between cards in the same row must route around them.
+                assert page.evaluate("""() => {
+                    const cards=new Map([['a',{x:620,y:0}],['b',{x:0,y:0}],['obstacle',{x:310,y:0}]]);
+                    const wire=routeWire('a','b',cards,0);
+                    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+                    path.setAttribute('d',wire.d);document.getElementById('lines').append(path);
+                    try {
+                        const length=path.getTotalLength();
+                        for(let t=0;t<=length;t+=3){
+                            const p=path.getPointAtLength(t);
+                            for(const c of cards.values())
+                                if(p.x>c.x+1&&p.x<c.x+204&&p.y>c.y+1&&p.y<c.y+109)return false;
+                        }
+                        return length>0;
+                    } finally {path.remove()}
+                }"""), "Backward wire crossed a node body"
                 if screenshots:
                     page.screenshot(path=str(screenshots / "01-overview.png"))
                 node(VALIDATION).dblclick()
