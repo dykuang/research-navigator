@@ -8,7 +8,7 @@ from pathlib import Path
 from rn_core import ResearchError, paths, workspace_lock, load, read_json
 from rn_proposals import PUBLIC_ITEM_TYPES, preview_proposal, queue_proposal, inspect_proposal
 from rn_canvas_semantics import SAFE_RELATIONS
-from workspace_hierarchy import read, save_locked
+from workspace_hierarchy import read, save_locked, registry_path, validate, resolve_document
 from unified_graph import unified_graph
 from canvas_opportunity import digest
 
@@ -76,22 +76,50 @@ def reconcile(root,node_id,proposal_id,*,confirmed=False):
         updated=save_locked(root,graph,c,expected_revision=doc["revision"],expected_research_revision=graph["project_revision"])
         return {"canonical_id":canonical_id,"workspace_revision":updated["revision"],"scientific_state_changed":False}
 
+def reconcile_edge(root,proposal_id,*,confirmed=False):
+    if not confirmed:raise ResearchError("Explicit reconciliation confirmation required")
+    from graph_projection import _edge_id
+    from rn_core import atomic_json
+    with workspace_lock(root):
+        graph=unified_graph(root)
+        p=inspect_proposal(root,proposal_id)
+        if p.get("project_id")!=graph["project_id"] or p.get("status")!="applied" or p.get("operation") not in ("unlink-relation","replace-relation"):
+            raise ResearchError("Expected applied canonical relation proposal")
+        args=p["params"]
+        old=_edge_id("relations","item:"+args["source"],"item:"+args["target"],args["relation"]+":")
+        if any(e["id"]==old for e in graph["edges"]):
+            raise ResearchError("Original edge is still present; no route removed")
+        file=registry_path(root)
+        if not file.exists():return {"removed":False}
+        doc=read_json(file)
+        if old not in doc.get("wire_routes",{}):return {"removed":False}
+        c=copy.deepcopy(doc);del c["wire_routes"][old]
+        validate(c,graph)
+        for profile in c.get("node_details",{}).values():
+            for relative in profile["documents"]:resolve_document(root,relative)
+        c["revision"]+=1
+        atomic_json(file,c)
+        return {"removed":True,"edge_id":old,"workspace_revision":c["revision"]}
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("root")
     sub=p.add_subparsers(dest="cmd",required=True)
     a=sub.add_parser("promotion");a.add_argument("--node",required=True);a.add_argument("--module",required=True);a.add_argument("--queue",action="store_true")
     a=sub.add_parser("edge");a.add_argument("--edge",required=True);a.add_argument("--operation",choices=("unlink-relation","replace-relation"),required=True);a.add_argument("--new-source");a.add_argument("--new-target");a.add_argument("--new-relation");a.add_argument("--reason",required=True);a.add_argument("--queue",action="store_true")
     a=sub.add_parser("reconcile");a.add_argument("--node",required=True);a.add_argument("--proposal",required=True);a.add_argument("--confirm",action="store_true")
+    a=sub.add_parser("reconcile-edge");a.add_argument("--proposal",required=True);a.add_argument("--confirm",action="store_true")
     a=sub.add_parser("queue-file");a.add_argument("--file",required=True);a.add_argument("--confirm",action="store_true")
     a=p.parse_args()
     try:
         if a.cmd=="reconcile":out=reconcile(a.root,a.node,a.proposal,confirmed=a.confirm)
+        elif a.cmd=="reconcile-edge":out=reconcile_edge(a.root,a.proposal,confirmed=a.confirm)
         elif a.cmd=="queue-file":
             if not a.confirm:raise ResearchError("Explicit queue confirmation required")
             f=Path(a.file)
             if f.stat().st_size>64000:raise ResearchError("Proposal too large")
-            payload=read_json(f)
-            out=queue_proposal(a.root,payload)
+            envelope=read_json(f)
+            if set(envelope)!={"project_id","proposal"} or envelope["project_id"]!=load(a.root)["project"]["project_id"]:
+                raise ResearchError("Proposal belongs to a different project or has invalid envelope")
+            out=queue_proposal(a.root,envelope["proposal"])
         else:
             payload=promotion(a.root,a.node,a.module) if a.cmd=="promotion" else edge_request(a.root,a.edge,a.operation,a.new_source,a.new_target,a.new_relation,a.reason)
             out=queue_proposal(a.root,payload) if a.queue else {"proposal":payload,"preview":preview_proposal(a.root,payload)}
