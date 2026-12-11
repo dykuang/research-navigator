@@ -7,7 +7,7 @@ import tempfile
 import subprocess
 import sys
 from playwright.sync_api import sync_playwright, expect
-from make_workspace_preview import fixture, VALIDATION, EXPERIMENTS, RESOURCES, ALIAS
+from make_workspace_preview import fixture, METHODS, VALIDATION, EXPERIMENTS, RESOURCES, ALIAS, DEMO_NOTE
 from rn_core import load, ResearchError
 from workspace_hierarchy import save, read
 from unified_graph import unified_graph
@@ -51,13 +51,23 @@ def main(screenshots=None):
                         for(let t=0;t<=length;t+=3){
                             const p=path.getPointAtLength(t);
                             for(const c of cards.values())
-                                if(p.x>c.x+1&&p.x<c.x+204&&p.y>c.y+1&&p.y<c.y+109)return false;
+                                if(p.x>c.x+1&&p.x<c.x+204&&p.y>c.y+1&&p.y<c.y+145)return false;
                         }
                         return length>0;
                     } finally {path.remove()}
                 }"""), "Backward wire crossed a node body"
                 if screenshots:
                     page.screenshot(path=str(screenshots / "01-overview.png"))
+                # Existing canonical node and its linked file have a real parameter profile.
+                node(METHODS).dblclick()
+                method=node(ids["method"])
+                expect(method).to_contain_text("Mechanism")
+                expect(method.locator(".node-doc")).to_have_attribute("title", DEMO_NOTE)
+                method.click()
+                expect(page.locator("#field-mechanism")).to_have_value("Weighted combination of two fictional retrieval scores")
+                expect(page.locator("#document-list a")).to_have_attribute("href","../../"+DEMO_NOTE)
+                assert (root/DEMO_NOTE).is_file()
+                crumb("Project").click()
                 node(VALIDATION).dblclick()
                 expect(crumb("Validation plan")).to_be_visible()
                 node(EXPERIMENTS).dblclick()
@@ -65,6 +75,7 @@ def main(screenshots=None):
                 expect(node(ALIAS)).to_have_class(__import__("re").compile(r"\balias\b"))
                 node(ALIAS).click()
                 expect(page.locator("#detail")).to_contain_text(ids["dataset"])
+                expect(page.locator("#field-size")).to_have_value("100 synthetic rows")
                 expect(page.locator("#boundary")).to_contain_text("depends-on")
                 target = node(ids["experiment"])
                 box = target.bounding_box()
@@ -156,6 +167,16 @@ def main(screenshots=None):
                 page.locator("#edit-status").select_option("active")
                 page.locator("#edit-save").click()
                 expect(node(did)).to_contain_text("Synthetic planned evidence")
+                page.locator("#node-summary").fill("Planned evidence note")
+                page.locator("#field-claim").fill("Toy claim only")
+                page.locator("#field-source").fill("Synthetic artifact")
+                page.locator("#node-documents").fill("../escape.md")
+                page.locator("#save-content").click()
+                expect(page.locator("#notice")).to_contain_text("safe project-relative")
+                page.locator("#node-documents").fill("research/workspace/notes/planned-evidence.md")
+                page.locator("#save-content").click()
+                expect(node(did)).to_contain_text("Toy claim only")
+                expect(node(did).locator(".node-doc")).to_have_attribute("title","research/workspace/notes/planned-evidence.md")
                 assert node(did).evaluate("(n) => n.style.getPropertyValue('--type-color')") != target.evaluate("(n) => n.style.getPropertyValue('--type-color')")
                 page.locator("#relation").select_option("supports")
                 def connect_draft():
@@ -190,6 +211,12 @@ def main(screenshots=None):
                 page.once("dialog", lambda d: d.accept())
                 page.locator("#remove").click()
                 expect(page.locator(".node.draft")).to_have_count(1)
+                # Layout is opt-in, changes only view positions and survives export.
+                page.locator("#auto-layout").click()
+                expect(page.locator("#notice")).to_contain_text("Auto layout applied")
+                assert_separate(target,node(did))
+                if screenshots:
+                    page.screenshot(path=str(screenshots / "05-typed-content.png"))
                 assert load(root) == before, "Browser draft mutated scientific state"
                 with page.expect_download() as dl:
                     page.locator("#export").click()
@@ -197,6 +224,8 @@ def main(screenshots=None):
                 candidate = json.loads(draft_file.read_text(encoding="utf-8"))
                 assert candidate["hierarchy"]["parents"][ids["experiment"]] == gid
                 assert candidate["hierarchy"]["draft_nodes"][did]["title"] == "Synthetic planned evidence"
+                assert candidate["hierarchy"]["node_details"][did]["fields"]["claim"] == "Toy claim only"
+                assert candidate["hierarchy"]["layout"][did] != candidate["hierarchy"]["layout"][ids["experiment"]]
                 links=list(candidate["hierarchy"]["draft_edges"].values())
                 assert {"from":did,"to":ids["experiment"],"type":"supports"} in links
                 assert {"from":gid,"to":peer_id,"type":"precedes"} in links
@@ -232,6 +261,8 @@ def main(screenshots=None):
             page.locator('.node[data-id="' + gid + '"]').dblclick()
             expect(page.locator('.node[data-id="' + ids["experiment"] + '"]')).to_be_visible()
             expect(page.locator('.node[data-id="' + did + '"]')).to_contain_text("Synthetic planned evidence")
+            expect(page.locator('.node[data-id="' + did + '"]')).to_contain_text("Toy claim only")
+            assert page.locator('.node[data-id="' + did + '"]').evaluate("(n)=>parseFloat(n.style.left)") == candidate["hierarchy"]["layout"][did]["x"]
             expect(page.locator('#lines path[data-relation="supports"][stroke-dasharray]')).to_have_count(1)
             browser.close()
     print("Hierarchy browser UAT: PASS (temporary project removed)")
