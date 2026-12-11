@@ -30,6 +30,9 @@ def build_unified(root):
     import re
     payloads = {"__RN_GRAPH_JSON__": embedded_json(graph), "__RN_VIEWS_JSON__": embedded_json(views)}
     output = re.sub(r"__RN_GRAPH_JSON__|__RN_VIEWS_JSON__", lambda m: payloads[m.group()], src)
+    from build_hierarchy_canvas import build_hierarchy
+    build_hierarchy(root)
+    output = output.replace("<aside><div>", '<aside><div><p><a href="hierarchy.html">Hierarchical Workspace (v0.9 preview)</a></p>', 1)
     destination = paths(root)["root"] / "research" / "canvas" / "unified.html"
     from rich_text import inject
     atomic_text(destination, inject(output))
