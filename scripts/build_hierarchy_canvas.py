@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 from rn_core import paths, atomic_text, ResearchError
 from unified_graph import unified_graph
-from workspace_hierarchy import read
+from workspace_hierarchy import read, NODE_TYPES, DRAFT_TYPES, DRAFT_RELATIONS, DRAFT_STATUS
 from build_canvas import embedded_json
 
 def build_hierarchy(root):
@@ -16,7 +16,7 @@ def build_hierarchy(root):
         raise ResearchError("Invalid hierarchy template")
     dest = paths(root)["root"] / "research" / "canvas" / "hierarchy.html"
     from rich_text import inject
-    atomic_text(dest, inject(src.replace("__RN_HIERARCHY_JSON__", embedded_json({"graph":graph,"hierarchy":doc}))))
+    atomic_text(dest, inject(src.replace("__RN_HIERARCHY_JSON__", embedded_json({"graph":graph,"hierarchy":doc,"node_types":NODE_TYPES,"draft_types":DRAFT_TYPES,"draft_relations":DRAFT_RELATIONS,"draft_status":DRAFT_STATUS}))))
     return dest
 
 if __name__ == "__main__":
