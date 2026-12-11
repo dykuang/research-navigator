@@ -90,17 +90,57 @@ function moveNode(id,p){
 const NS="http://www.w3.org/2000/svg";
 function svg(tag,attrs={}){const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e}
 function wirePath(x,y,tx,ty){const bend=Math.max(60,Math.abs(tx-x)*.45);return "M"+x+" "+y+" C"+(x+bend)+" "+y+" "+(tx-bend)+" "+ty+" "+tx+" "+ty}
+// Prefer gentle left-to-right curves. For backward or obstructed wires,
+// score rounded orthogonal corridors around cards; never change edge direction.
+function routeWire(a,b,index,lane){
+ const A=index.get(a),B=index.get(b),sx=A.x+213,sy=A.y+55,tx=B.x-8,ty=B.y+55;
+ const start=[sx,sy],end=[tx,ty],lead=23+Math.min(28,Math.abs(lane)*6),u=[sx+lead,sy],v=[tx-lead,ty];
+ const obstacles=[...index].map(([id,p])=>({id,l:p.x-(id===a||id===b?0:10),r:p.x+205+(id===a||id===b?0:10),t:p.y-(id===a||id===b?0:10),d:p.y+110+(id===a||id===b?0:10)}));
+ function hits(p,q,box){
+  // Axis-aligned slab clipping works for both straight and sampled curve segments.
+  let lo=0,hi=1;
+  for(const [i,min,max] of [[0,box.l,box.r],[1,box.t,box.d]]){
+   const delta=q[i]-p[i];
+   if(Math.abs(delta)<1e-8){if(p[i]<min||p[i]>max)return false;continue}
+   let x=(min-p[i])/delta,y=(max-p[i])/delta;if(x>y)[x,y]=[y,x];lo=Math.max(lo,x);hi=Math.min(hi,y);if(lo>hi)return false
+  }return true
+ }
+ function score(points){let crossings=0,length=0;for(let i=1;i<points.length;i++){const p=points[i-1],q=points[i];length+=Math.hypot(q[0]-p[0],q[1]-p[1]);for(const box of obstacles)if(hits(p,q,box))crossings++}return crossings*100000+length+points.length*5}
+ const spread=lane*12;
+ if(tx-sx>64){
+  const bend=Math.min(120,Math.max(28,(tx-sx)*.45)),c1=[sx+bend,sy+spread],c2=[tx-bend,ty+spread];
+  const sample=Array.from({length:25},(_,i)=>{const t=i/24,w=1-t;return [w*w*w*sx+3*w*w*t*c1[0]+3*w*t*t*c2[0]+t*t*t*tx,w*w*w*sy+3*w*w*t*c1[1]+3*w*t*t*c2[1]+t*t*t*ty]});
+  if(score(sample)<100000)return {d:"M"+start.join(" ")+" C"+c1.join(" ")+" "+c2.join(" ")+" "+end.join(" "),label:sample[12]}
+ }
+ const ys=new Set([sy,ty,(sy+ty)/2+spread,Math.min(A.y,B.y)-30-Math.abs(spread),Math.max(A.y,B.y)+140+Math.abs(spread)]);
+ const xs=new Set([(u[0]+v[0])/2+spread]);
+ for(const box of obstacles){ys.add(box.t-20-Math.abs(spread));ys.add(box.d+20+Math.abs(spread));xs.add(box.l-20-Math.abs(spread));xs.add(box.r+20+Math.abs(spread))}
+ // Bound candidate count for large views; use nearest useful corridors plus outer lanes.
+ function shortlist(values,mid){return [...values].sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid)).slice(0,32)}
+ let best=null,cost=Infinity;
+ function consider(raw){const points=raw.filter((p,i)=>i===0||p[0]!==raw[i-1][0]||p[1]!==raw[i-1][1]);const value=score(points);if(value<cost){cost=value;best=points}}
+ for(const y of shortlist(ys,(sy+ty)/2))consider([start,u,[u[0],y],[v[0],y],v,end]);
+ for(const x of shortlist(xs,(sx+tx)/2))consider([start,u,[x,sy],[x,ty],v,end]);
+ // Route with a second vertical corridor if a simple lane is obstructed.
+ if(cost>=100000){const yList=shortlist(ys,(sy+ty)/2).slice(0,12),xList=shortlist(xs,(sx+tx)/2).slice(0,12);for(const x of xList)for(const y of yList){consider([start,u,[u[0],y],[x,y],[x,ty],v,end]);consider([start,u,[x,sy],[x,y],[v[0],y],v,end])}}
+ const p=best||[start,u,v,end];let d="M"+p[0].join(" "),label=[(sx+tx)/2,(sy+ty)/2],longest=0;
+ for(let i=1;i<p.length;i++){const q=p[i],prev=p[i-1],len=Math.hypot(q[0]-prev[0],q[1]-prev[1]);if(i>1&&i<p.length-1&&len>longest){longest=len;label=[(q[0]+prev[0])/2,(q[1]+prev[1])/2]}if(i===p.length-1){d+=" L"+q.join(" ");break}const next=p[i+1],after=Math.hypot(next[0]-q[0],next[1]-q[1]),radius=Math.min(18,len/2,after/2);if(!radius){d+=" L"+q.join(" ");continue}const before=[q[0]+(prev[0]-q[0])*radius/len,q[1]+(prev[1]-q[1])*radius/len],out=[q[0]+(next[0]-q[0])*radius/after,q[1]+(next[1]-q[1])*radius/after];d+=" L"+before.join(" ")+" Q"+q.join(" ")+" "+out.join(" ")}
+ return {d,label}
+}
 function draw(children){
  const lines=$("lines");lines.replaceChildren();$("boundary").replaceChildren();
- const defs=svg("defs"), marker=svg("marker",{id:"arrow",markerWidth:8,markerHeight:8,refX:7,refY:3,orient:"auto",markerUnits:"strokeWidth"});marker.append(svg("path",{d:"M0,0 L7,3 L0,6 Z",fill:"context-stroke"}));defs.append(marker);lines.append(defs);
+ const defs=svg("defs"), marker=svg("marker",{id:"arrow",markerWidth:6,markerHeight:6,refX:6,refY:3,orient:"auto",markerUnits:"userSpaceOnUse"});marker.append(svg("path",{d:"M0,0 L6,3 L0,6 Z",fill:"context-stroke"}));defs.append(marker);lines.append(defs);
  const index=new Map(children.map(id=>[id,pos(id)])), labels=svg("g",{id:"edge-labels"});
- const edges=[...graph.edges,...Object.entries(doc.draft_edges).map(([id,e])=>({...e,id,draft:true}))];
- for(const e of edges){const a=visible(e.from),b=visible(e.to);if(a&&b&&a!==b&&index.has(a)&&index.has(b)){
-  const x=index.get(a),y=index.get(b),sx=x.x+205,sy=x.y+55,tx=y.x,ty=y.y+55;
-  const color=e.draft?"#e7ad66":e.type==="contradicts"?"#df8991":"#839ab4";
-  const line=svg("path",{d:wirePath(sx,sy,tx,ty),stroke:color,"stroke-width":2,fill:"none","marker-end":"url(#arrow)","data-relation":e.type});if(e.draft)line.setAttribute("stroke-dasharray","6 4");const title=svg("title");title.textContent=e.from+" "+e.type+" → "+e.to;line.append(title);lines.append(line);
-  const label=svg("text",{x:(sx+tx)/2,y:(sy+ty)/2-6,fill:color,"text-anchor":"middle"});label.textContent=e.type+(e.draft?" · draft":"");labels.append(label)
- }else if(Boolean(a)!==Boolean(b))$("boundary").append(el("p",e.from+" "+e.type+" → "+e.to+(e.draft?" (draft)":"")))}
+ const edges=[...graph.edges,...Object.entries(doc.draft_edges).map(([id,e])=>({...e,id,draft:true}))],pairs=new Map();
+ for(const e of edges){const a=visible(e.from),b=visible(e.to);if(a&&b&&a!==b&&index.has(a)&&index.has(b)){const key=JSON.stringify([a,b]);if(!pairs.has(key))pairs.set(key,[]);pairs.get(key).push({e,a,b})}else if(Boolean(a)!==Boolean(b))$("boundary").append(el("p",(info(e.from)?.label||e.from)+" "+e.type+" → "+(info(e.to)?.label||e.to)+(e.draft?" (draft)":"")))}
+ for(const group of pairs.values())group.forEach(({e,a,b},i)=>{
+  const lane=i-(group.length-1)/2,route=routeWire(a,b,index,lane);
+  const projected=a!==e.from||b!==e.to,color=e.draft?"#d9a86a":e.type==="contradicts"?"#e08792":e.type==="supports"?"#8ec4a1":"#8ca9c3";
+  const line=svg("path",{class:"edge-wire",d:route.d,stroke:color,"stroke-width":1.8,fill:"none","marker-end":"url(#arrow)","data-relation":e.type,"data-edge-id":e.id||"","data-projected":String(projected)});
+  if(e.draft)line.setAttribute("stroke-dasharray","6 4");else if(projected)line.setAttribute("stroke-opacity",".72");
+  const title=svg("title");title.textContent=(info(e.from)?.label||e.from)+" "+e.type+" → "+(info(e.to)?.label||e.to)+(projected?" (projected)":"");line.append(title);lines.append(line);
+  const label=svg("text",{x:route.label[0],y:route.label[1]-7+lane*11,fill:color,"text-anchor":"middle"});label.textContent=e.type+(projected?" ↳":"")+(e.draft?" · draft":"");labels.append(label)
+ });
  lines.append(labels)
 }
 function connect(from,to){
@@ -112,7 +152,7 @@ function connect(from,to){
 function socket(id,side){
  const b=el("button",undefined,"socket "+side);b.type="button";b.dataset.socket=side;b.dataset.id=id;b.title=(side==="out"?"Output: drag to input":"Input: receive draft relation");b.setAttribute("aria-label",b.title);
  b.onclick=e=>{e.stopPropagation();if(side==="out"){armed=id;notice("Select or drag to a target input socket");b.classList.add("armed")}else if(armed)connect(armed,id)};
- b.onpointerdown=e=>{e.stopPropagation();if(side!=="out"||e.button!==0)return;e.preventDefault();armed=id;const p=pos(id),startX=p.x+205,startY=p.y+55;const line=svg("path",{id:"wire",stroke:"#edbb79","stroke-width":2,fill:"none",d:wirePath(startX,startY,startX,startY)});$("lines").append(line);const move=ev=>{const r=$("stage").getBoundingClientRect();line.setAttribute("d",wirePath(startX,startY,(ev.clientX-r.left-camera.x)/camera.z,(ev.clientY-r.top-camera.y)/camera.z))};const end=ev=>{document.removeEventListener("pointermove",move);document.removeEventListener("pointerup",end);document.removeEventListener("pointercancel",cancel);line.remove();const target=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-socket="in"]');if(target)connect(id,target.dataset.id);else notice("Select a target input socket")};const cancel=()=>{document.removeEventListener("pointermove",move);document.removeEventListener("pointerup",end);document.removeEventListener("pointercancel",cancel);line.remove();armed=null};document.addEventListener("pointermove",move);document.addEventListener("pointerup",end);document.addEventListener("pointercancel",cancel)};
+ b.onpointerdown=e=>{e.stopPropagation();if(side!=="out"||e.button!==0)return;e.preventDefault();armed=id;const p=pos(id),startX=p.x+213,startY=p.y+55;const line=svg("path",{id:"wire",stroke:"#edbb79","stroke-width":2,fill:"none",d:wirePath(startX,startY,startX,startY)});$("lines").append(line);const move=ev=>{const r=$("stage").getBoundingClientRect();line.setAttribute("d",wirePath(startX,startY,(ev.clientX-r.left-camera.x)/camera.z,(ev.clientY-r.top-camera.y)/camera.z))};const end=ev=>{document.removeEventListener("pointermove",move);document.removeEventListener("pointerup",end);document.removeEventListener("pointercancel",cancel);line.remove();const target=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-socket="in"]');if(target)connect(id,target.dataset.id);else notice("Select a target input socket")};const cancel=()=>{document.removeEventListener("pointermove",move);document.removeEventListener("pointerup",end);document.removeEventListener("pointercancel",cancel);line.remove();armed=null};document.addEventListener("pointermove",move);document.addEventListener("pointerup",end);document.addEventListener("pointercancel",cancel)};
  return b
 }
 function renderInspector(){const d=$("detail");d.replaceChildren();const n=selected===null?null:info(selected);if(n){d.append(el("h3",n.label),el("p",n.type+" · "+(n.alias?doc.references[selected].target:selected)),el("pre",JSON.stringify(n.statuses||{},null,2)),el("p",n.description||""));}else d.append(el("p","Select a node"));const group=selected&&own(doc.containers,selected);$("group-edit").hidden=!group;if(group)$("group-name").value=doc.containers[selected];const draft=selected&&doc.draft_nodes[selected];$("draft-edit").hidden=!draft;if(draft){$("edit-title").value=draft.title;$("edit-desc").value=draft.description;$("edit-status").value=draft.status}const linkList=$("link-list");linkList.replaceChildren();if(selected){for(const [id,e] of Object.entries(doc.draft_edges)){if(e.from!==selected&&e.to!==selected&&visible(e.from)!==selected&&visible(e.to)!==selected)continue;const row=el("div",undefined,"relation-row");row.append(el("small",(e.from===selected||e.to===selected?"Direct draft":"Projected draft")+" · "+(info(e.from)?.label||e.from)+" → "+(info(e.to)?.label||e.to)));const kind=el("select");kind.setAttribute("aria-label","Edit draft relation type");kind.dataset.edge=id;for(const type of payload.draft_relations)kind.add(new Option(type,type));kind.value=e.type;kind.onchange=()=>{if(Object.entries(doc.draft_edges).some(([other,v])=>other!==id&&v.from===e.from&&v.to===e.to&&v.type===kind.value)){kind.value=e.type;notice("Draft relation already exists");return}e.type=kind.value;change()};row.append(kind,button("× Remove draft link",()=>{delete doc.draft_edges[id];change()}));linkList.append(row)}
