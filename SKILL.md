@@ -7,6 +7,12 @@ description: Use when a student or advisor wants to initiate, scope, investigate
 
 面向学生和导师的交互式科研工作流 Skill。**五个研究模块共享一个状态与证据系统**，可并行、回退、跨会话恢复；不要把它当作五次孤立问答。默认使用中文，保留学术术语的英文原文。
 
+## v0.9 · 双入口研究工作台（Canvas-first / Conversation-first）
+- 用户可直接进入画布，创建空白项目、选择可编辑模板、导入已确认 Brief 或继续已有工作区。**Grilling 永远不是画布的前置条件**；只有用户要求访谈时才启动。读取 [v0.9 工作台协议](references/hierarchical-workspace-v09.md) 后再执行相关命令。
+- 直接入口：`python scripts/workspace_blueprint.py PROJECT_ROOT open`；若为新项目，经明确授权附加 `--name "项目名"`。打开 `research/canvas/hierarchy.html`。用户要求空白画布时不要自动添加模板。需要模板或 Brief 导入时，先预览并确认；未回答的问题不得作为已确认内容。
+- 使用 `workspace_hierarchy.py` 的版本校验候选文件管理节点、边、层级、参数和文档引用；不直接写 hierarchy.json。保存后明确重建 HTML。生成独立画布蓝图使用 `workspace_blueprint.py PROJECT_ROOT build-plan`，不覆盖 Blueprint Lite，也不把草稿当作科研证据。
+- 草稿晋升、正式关系修改使用 `workspace_handoff.py` 与现有终端审批队列；只有实际批准后才能关联正式实体。禁止把浏览器编辑、Agent 建议或规划状态等同于科学确认。详见上述协议。
+ 
 ## v0.2 开发分支新增能力（#2–#5）
 
 读现有项目时先检查 `research/state/project.json` 的 schema 版本。旧版 v0.1 项目可只读访问，任何修改之前须经用户同意运行 `python scripts/migrate_state.py preview PROJECT_ROOT` 然后 `apply`，生成备份；事务异常时停止操作并运行 `recover`。不能跳过校验手动写 JSON。
