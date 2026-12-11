@@ -221,8 +221,19 @@ class HttpBridgeSecurityTests(ProposalSecurityTests):
         ]
         for kw in variants:
             with self.subTest(kw=kw):
-                status,_=self.request("/api/proposals","POST",p,**kw)
+                try:
+                    status,_=self.request("/api/proposals","POST",p,**kw)
+                except ConnectionAbortedError as exc:
+                    # Windows may abort a loopback connection while the server
+                    # rejects an unauthorized POST before reading its body.
+                    # Retry only this transport error, once; never retry an
+                    # HTTP response or accept a missing 403 as success.
+                    if sys.platform != "win32" or getattr(exc,"winerror",None) != 10053:
+                        raise
+                    self.assertEqual(load(self.root),initial)
+                    status,_=self.request("/api/proposals","POST",p,**kw)
                 self.assertEqual(status,403)
+                self.assertEqual(load(self.root),initial)
         self.assertEqual(load(self.root),initial)
 
     def test_no_http_approval_mutation_or_cors(self):
