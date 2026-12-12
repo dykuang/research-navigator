@@ -82,7 +82,7 @@ def reconcile(root,node_id,proposal_id,*,confirmed=False):
 def reconcile_edge(root,proposal_id,*,confirmed=False):
     if not confirmed:raise ResearchError("Explicit reconciliation confirmation required")
     from graph_projection import _edge_id
-    from rn_core import atomic_json
+    from workspace_recovery import raw_current, _parse, commit_locked
     with workspace_lock(root):
         graph=unified_graph(root)
         p=inspect_proposal(root,proposal_id)
@@ -94,7 +94,8 @@ def reconcile_edge(root,proposal_id,*,confirmed=False):
             raise ResearchError("Original edge is still present; no route removed")
         file=registry_path(root)
         if not file.exists():return {"removed":False}
-        doc=read_json(file)
+        raw=raw_current(root,graph)
+        doc=_parse(raw)
         if old not in doc.get("wire_routes",{}) and old not in doc.get("view",{}).get("hidden_edges",{}):return {"removed":False}
         c=copy.deepcopy(doc)
         c.get("wire_routes",{}).pop(old,None)
@@ -103,7 +104,7 @@ def reconcile_edge(root,proposal_id,*,confirmed=False):
         for profile in c.get("node_details",{}).values():
             for relative in profile["documents"]:resolve_document(root,relative)
         c["revision"]+=1
-        atomic_json(file,c)
+        commit_locked(root,graph,c,raw)
         return {"removed":True,"edge_id":old,"workspace_revision":c["revision"]}
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("root")
