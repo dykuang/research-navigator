@@ -164,7 +164,7 @@ def run(screenshots=None):
                 assert all(hyp not in (e["from"],e["to"]) and method not in (e["from"],e["to"]) for e in saved["draft_edges"].values())
                 assert saved["node_details"][exp]["documents"]==[rel]
                 unchanged()
-                build_hierarchy(root);page.on("dialog",lambda d:d.accept());page.reload()
+                build_hierarchy(root);page.on("dialog",lambda d:d.accept() if d.type=="beforeunload" else None);page.reload()
                 expect(node(exp)).to_have_attribute("data-isolated","true")
                 expect(node(hyp)).to_have_count(0)
                 expect(node(method)).to_have_count(0)
@@ -220,7 +220,7 @@ def run(screenshots=None):
                 page.locator("#restore-view").click()
                 expect(node(pids["hypothesis"])).to_have_count(1)
                 # Re-open the saved state and use the recovery UI from disk.
-                build_hierarchy(protected);page.on("dialog",lambda d:d.accept());page.reload()
+                build_hierarchy(protected);page.on("dialog",lambda d:d.accept() if d.type=="beforeunload" else None);page.reload()
                 expect(page.locator("#view-recovery")).to_be_visible()
                 page.locator("#restore-view").click()
                 page.locator("#expand-tree").click()
