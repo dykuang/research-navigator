@@ -72,6 +72,8 @@ def reconcile(root,node_id,proposal_id,*,confirmed=False):
         for edge in c.get("draft_edges",{}).values():
             for k in ("from","to"):
                 if edge[k]==node_id:edge[k]=canonical_id
+        isolated=c.get("view",{}).get("isolated_nodes",{})
+        if node_id in isolated:isolated[canonical_id]=isolated.pop(node_id)
         for route in c.get("wire_routes",{}).values():
             if route["scope"]==node_id:route["scope"]=canonical_id
         updated=save_locked(root,graph,c,expected_revision=doc["revision"],expected_research_revision=graph["project_revision"])
@@ -93,8 +95,10 @@ def reconcile_edge(root,proposal_id,*,confirmed=False):
         file=registry_path(root)
         if not file.exists():return {"removed":False}
         doc=read_json(file)
-        if old not in doc.get("wire_routes",{}):return {"removed":False}
-        c=copy.deepcopy(doc);del c["wire_routes"][old]
+        if old not in doc.get("wire_routes",{}) and old not in doc.get("view",{}).get("hidden_edges",{}):return {"removed":False}
+        c=copy.deepcopy(doc)
+        c.get("wire_routes",{}).pop(old,None)
+        c.get("view",{}).get("hidden_edges",{}).pop(old,None)
         validate(c,graph)
         for profile in c.get("node_details",{}).values():
             for relative in profile["documents"]:resolve_document(root,relative)
