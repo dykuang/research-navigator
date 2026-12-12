@@ -1,16 +1,16 @@
-# DeepSeek Harness (v0.5 development)
+# DeepSeek Harness installation and use
 
 DSH is a developer-preview project. Activate the installed skill explicitly in the current session; discoverability does not establish that a tool or UI is exposed. Default documented filesystem roots: project .dsh/skills, project .agents/skills, user DSH_HOME/skills (default ~/.dsh/skills), user DSH_AGENTS_HOME/skills (default ~/.agents/skills). Use the nearest Git root. Custom presets may disable filesystem discovery. See https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/skill/skill-filesystem/README.md.
 
 ## Install and inspect
 
-From the v0.5 source checkout (not an already installed skill):
+From the desired full source checkout (not an already installed skill):
 ```sh
 python scripts/install_harness.py install --provider deepseek --scope project --project PROJECT_ROOT
 python scripts/install_harness.py install --provider deepseek --scope project --project PROJECT_ROOT --apply
 python scripts/install_harness.py doctor --provider deepseek --scope project --project PROJECT_ROOT
 ```
-Shared root: use --provider shared. User scope: --scope user. Explicit custom path: --skills-dir PATH. Doctor observes files and hashes, not live skill discovery. Installer refuses existing destinations; update by backing up and explicitly uninstalling unmodified owned bundles before reinstalling. Uninstall previews unless --apply is passed. Normal interpreter-generated __pycache__ files for manifest-owned Python sources are disposable; unknown cache files, edited sources and extra user files still block removal. Stop running skill processes before uninstalling. Never removes project research data. Existing manually installed skills must be moved manually after backup. Do not run installer concurrently with unrelated changes to the target directory. An installed skill alone is not a complete installer source checkout (the separate help bundle is a sibling).
+Shared root: use --provider shared. User scope: --scope user. Explicit custom path: --skills-dir PATH. Doctor observes files and hashes, not live skill discovery. The v0.9.2 candidate adds upgrade: stop sessions, run the same command with upgrade instead of install to preview, then add --apply. Both old owned bundles are retained in a private sibling backup; the installer rejects changed/unowned files and attempts rollback on failure. Older versions require explicit backed-up uninstall/reinstall. Use the new full source checkout, not the installed sibling directory. Uninstall previews unless --apply is passed. Normal interpreter-generated __pycache__ files for manifest-owned Python sources are disposable; unknown cache files, edited sources and extra user files still block removal. Stop running skill processes before uninstalling. Never removes project research data. Existing manually installed skills must be moved manually after backup. Do not run installer concurrently with unrelated changes to the target directory. An installed skill alone is not a complete installer source checkout (the separate help bundle is a sibling).
 
 ## Continue existing project
 
