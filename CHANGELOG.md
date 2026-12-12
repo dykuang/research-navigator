@@ -2,7 +2,14 @@
 
 Current releases are listed on [GitHub Releases](https://github.com/dykuang/research-navigator/releases). Development snapshots and original detailed notes are preserved in [docs/development-history.md](docs/development-history.md); roadmaps and acceptance reports remain in [docs/](docs/). Entries marked Unreleased are integrated into main but have no corresponding official release.
 
-## Unreleased — v0.9 · Hierarchical Research Workspace
+## Unreleased — v0.9.1 · Canvas usability and file isolation
+
+- Independent editable planning status for populated nodes, canonical placements, shared references and groups, including incomplete.
+- Prerequisite-first layout with cycle condensation and stable manual positions; independent expandable Explorer.
+- Disconnect-all versus delete/ungroup; reversible view-only hiding and isolation of canonical objects; fully editable synthetic preview.
+- Canvas operations modify workspace metadata, never linked experimental files; byte-preservation regression tests.
+
+## v0.9.0 — Hierarchical Research Workspace (2026-12-11)
 
 - Hierarchical, typed research nodes, groups, draft graph and Markdown references; offline canvas, routing, reroute points and edge properties.
 - Canvas-first blank entry and editable starter templates without Grilling; optional current confirmed Brief import and independent Canvas Blueprint export.
