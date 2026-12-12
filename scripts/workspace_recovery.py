@@ -115,7 +115,7 @@ def _verify_candidate(root,graph,candidate):
     for profile in candidate.get("node_details",{}).values():
         for relative in profile["documents"]:
             resolve_document(root,relative)
-    if len(json.dumps(candidate,ensure_ascii=False,allow_nan=False).encode("utf-8"))>MAX_BYTES:
+    if len((json.dumps(candidate,ensure_ascii=False,indent=2,allow_nan=False)+"\n").encode("utf-8"))>MAX_BYTES:
         raise ResearchError("Workspace exceeds recovery size limit")
 
 def commit_locked(root,graph,candidate,raw):
@@ -148,6 +148,8 @@ def _plan(root,graph,raw,candidate,kind,extra=None):
     try:old=_parse(raw)
     except ResearchError:old={}
     if not isinstance(old,dict):old={}
+    if "project_id" in old and old["project_id"]!=graph["project_id"]:
+        raise ResearchError("Current registry belongs to another project; preserve and inspect manually")
     rev=_revision(raw,graph["project_id"])
     known=[r["revision"] for r in list_locked(root,graph) if r["valid"] and r["revision"] is not None]
     if rev is None:
@@ -234,7 +236,11 @@ def doctor_locked(root,graph,raw):
 def command(root,operation,*,checkpoint=None,approval_digest=None,confirmed=False):
     from unified_graph import unified_graph
     with workspace_lock(root):
-        graph=unified_graph(root)
+        try:
+            graph=unified_graph(root)
+        except (ResearchError,OSError,ValueError,KeyError,TypeError) as exc:
+            if operation=="doctor":return {"valid":False,"read_only":True,"canonical_graph_error":str(exc),"repair":None,"manual_review":"Repair authoritative research/context state using its dedicated workflow first."}
+            raise
         raw=raw_current(root,graph)
         if operation=="doctor":return doctor_locked(root,graph,raw)
         if operation=="checkpoints":return {"checkpoints":list_locked(root,graph),"read_only":True}
