@@ -129,6 +129,7 @@ def build_plan(root):
             d=node.get("workspace_details",{})
             fields=d.get("fields",{})
             return ('<p class="meta">'+esc(node["type"])+' · '+esc(node["id"])+'</p>'+
+                    '<p class="meta">Planning status: '+esc(node.get("statuses",{}).get("planning_status") or "Not set")+'</p>'+
                     '<div data-rn-rich>'+esc(d.get("summary","") or node.get("description",""))+'</div>'+
                     ('<div data-rn-rich>'+esc(node.get("description",""))+'</div>' if d.get("summary") and node.get("description") else '')+
                     ''.join('<div data-rn-rich>'+esc(k+": "+v)+'</div>' for k,v in fields.items())+
