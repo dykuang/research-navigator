@@ -128,7 +128,8 @@ def draft_edges(doc):
 
 
 def registry_path(root):
-    return paths(root)["root"] / "research" / "workspace" / "hierarchy.json"
+    from workspace_recovery import safe_metadata_path
+    return safe_metadata_path(root,"hierarchy.json")
 
 def empty(project_id):
     return dict(schema_version=SCHEMA, project_id=project_id, revision=0,
@@ -244,11 +245,17 @@ def validate(doc, graph):
 
 def read(root, graph):
     p = registry_path(root)
-    return validate(read_json(p) if p.exists() else empty(graph["project_id"]), graph)
+    from workspace_recovery import raw_current, _parse
+    try:
+        return validate(_parse(raw_current(root,graph)),graph)
+    except (ResearchError,ValueError,KeyError,TypeError) as exc:
+        raise ResearchError(str(exc)+"; run workspace_hierarchy.py PROJECT_ROOT doctor before repair") from exc
 
 def save_locked(root, graph, candidate, *, expected_revision, expected_research_revision):
     """Caller must hold the existing workspace lock; never acquire it twice."""
-    current = read(root, graph)
+    from workspace_recovery import raw_current, _parse, commit_locked
+    raw=raw_current(root,graph)
+    current=validate(_parse(raw),graph)
     if (type(expected_revision) is not int or type(expected_research_revision) is not int
             or current["revision"] != expected_revision
             or graph["project_revision"] != expected_research_revision):
@@ -262,7 +269,7 @@ def save_locked(root, graph, candidate, *, expected_revision, expected_research_
         for relative in profile["documents"]:
             resolve_document(root, relative)
     updated = dict(candidate, revision=expected_revision + 1)
-    atomic_json(registry_path(root), updated)
+    commit_locked(root,graph,updated,raw)
     return updated
 
 def save(root, candidate, *, expected_revision, expected_research_revision):
@@ -375,13 +382,21 @@ def main():
     from unified_graph import unified_graph
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root")
-    p.add_argument("command", choices=["show", "apply", "project", "init-note"])
+    p.add_argument("command", choices=["show", "apply", "project", "init-note", "doctor", "checkpoints", "restore", "repair"])
     p.add_argument("--candidate")
     p.add_argument("--scope")
     p.add_argument("--node")
     p.add_argument("--document")
+    p.add_argument("--checkpoint")
+    p.add_argument("--approval-digest")
+    p.add_argument("--confirm", action="store_true")
     args = p.parse_args()
     try:
+        if args.command in ("doctor","checkpoints","restore","repair"):
+            from workspace_recovery import command
+            result=command(args.root,args.command,checkpoint=args.checkpoint,approval_digest=args.approval_digest,confirmed=args.confirm)
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+            return
         graph = unified_graph(args.root)
         if args.command == "init-note":
             if not args.node or not args.document:
