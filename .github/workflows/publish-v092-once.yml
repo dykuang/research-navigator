@@ -1,0 +1,115 @@
+name: Publish v0.9.2 (one-time exact-commit release)
+on:
+  push:
+    branches:
+      - release/v0.9.2-publish
+    paths:
+      - .github/workflows/publish-v092-once.yml
+permissions:
+  contents: write
+  actions: read
+  pull-requests: read
+concurrency:
+  group: publish-v0.9.2
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'dykuang/research-navigator' && github.ref == 'refs/heads/release/v0.9.2-publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify merged PR and exact-head CI, publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import json, os, urllib.request, urllib.error
+          repo = "dykuang/research-navigator"
+          target = "4eb5eabb06a704894c4c4bdbc8855467a0b04681"
+          head = "f9a0cc7527ab73df852f7a3b865ea5bbc36f34c3"
+          tag = "v0.9.2"
+          base = "https://api.github.com/repos/" + repo
+          headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                     "Accept": "application/vnd.github+json",
+                     "X-GitHub-Api-Version": "2022-11-28",
+                     "User-Agent": "research-navigator-v092-release"}
+          def api(path, method="GET", body=None, missing=False):
+              req = urllib.request.Request(base+path, method=method, headers=headers,
+                  data=json.dumps(body).encode() if body is not None else None)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as e:
+                  if missing and e.code == 404:
+                      return None
+                  raise
+          def require(condition, message):
+              if not condition:
+                  raise SystemExit(message)
+          require(api("/git/ref/heads/main")["object"]["sha"] == target, "main changed; refuse release")
+          pr = api("/pulls/138")
+          require(pr["merged"] and pr["merge_commit_sha"] == target and pr["head"]["sha"] == head, "PR identity mismatch")
+          for run_id, event, sha in [(48931057722, "push", head), (48931079539, "pull_request", head),
+              (48931079537, "pull_request", head), (48931079559, "pull_request", head),
+              (48931079568, "pull_request", head), (48931079594, "pull_request", head),
+              (48931079688, "pull_request", head), (48931079549, "pull_request", head),
+              (48931810069, "push", target), (48931810153, "push", target)]:
+              run = api("/actions/runs/" + str(run_id))
+              require(run["head_sha"] == sha and run["event"] == event and run["status"] == "completed" and run["conclusion"] == "success", "CI mismatch: " + str(run_id))
+          existing = api("/git/ref/tags/" + tag, missing=True)
+          if existing:
+              require(api("/commits/" + tag)["sha"] == target, "existing tag points elsewhere; no retag")
+          release = api("/releases/tags/" + tag, missing=True)
+          notes = """## Stability & Recovery
+
+          The final v0.9 stability baseline includes the canvas usability changes from v0.9.1 (no separate v0.9.1 release) and the v0.9.2 recovery work.
+
+          ### Research Node Editor
+          - Prerequisite-first left-to-right layout, with cycle handling and preserved manual positions.
+          - Independently expandable Explorer, editable planning status (including incomplete), editable synthetic demo.
+          - Disconnect-all, delete draft, ungroup, and reversible view-only hiding/isolation of canonical nodes and relations.
+          - Canvas operations change workspace metadata only; linked experiment files, scripts, data and Markdown are not deleted, moved or overwritten.
+
+          ### Upgrade and recovery
+          - Manifest-owned skill upgrade with preview, integrity checks, retained backups and rollback attempts; VERSION and bundle fingerprints.
+          - Workspace-only checkpoints before registry replacement, revision-checked restore, and read-only Workspace Doctor with explicitly reviewed repair.
+          - Stale approval and foreign project rejection, redirected metadata path checks, and backup-failure protection.
+          - Updated bilingual documentation, Skill instructions and acceptance records.
+
+          ### Upgrade from an owned installation
+          From the full v0.9.2 source checkout, stop related sessions and use your original provider and scope:
+          ```sh
+          python scripts/install_harness.py doctor --provider shared --scope user
+          python scripts/install_harness.py upgrade --provider shared --scope user
+          python scripts/install_harness.py upgrade --provider shared --scope user --apply
+          python scripts/install_harness.py doctor --provider shared --scope user
+          ```
+          Locally edited or manually installed bundles require independent review; keep the backup. Existing research data is not modified by upgrade. Rebuild old HTML with the new Skill.
+
+          ### Workspace recovery
+          ```sh
+          python scripts/workspace_hierarchy.py PROJECT_ROOT doctor
+          python scripts/workspace_hierarchy.py PROJECT_ROOT checkpoints
+          ```
+          Restore and repair require an exact preview and explicit confirmation. Checkpoints contain workspace metadata, not experiment file contents.
+
+          ### Validation and known limitations
+          - Exact-head feature gates passed on Linux Python 3.10/3.12 and Windows Python 3.12, Chromium acceptance, offline previews and historical regression workflows. Linux Python 3.12 ran 279 tests; actual v0.7.0 and v0.9.0 installed-bundle upgrade/resume tests covered shared, Codex and DeepSeek paths. See the CI links below.
+          - Actual native Codex/DeepSeek activation and interactive user-machine acceptance remain unverified (issue #137). Installed-bundle testing is not native client acceptance.
+          - Browser draft caching, direct persistence and live Agent synchronization are deferred to v0.10. Offline canvas editing still uses export/apply/rebuild. Checkpoints are not automatically pruned.
+          - Scientific approvals remain separate from planning metadata and are not evidence of scientific verification.
+
+          [Feature CI](https://github.com/dykuang/research-navigator/actions/runs/48931079539) · [Acceptance record](https://github.com/dykuang/research-navigator/blob/v0.9.2/docs/acceptance-v0.9.2.md) · [Full changelog](https://github.com/dykuang/research-navigator/compare/v0.9.0...v0.9.2)
+          """
+          import textwrap
+          if release is None:
+              require(api("/git/ref/heads/main")["object"]["sha"] == target, "main changed during checks")
+              api("/releases", "POST", {"tag_name":tag,"target_commitish":target,
+                  "name":"Research Navigator v0.9.2 — Stability & Recovery",
+                  "body":textwrap.dedent(notes).strip(),"draft":False,"prerelease":False,
+                  "generate_release_notes":False,"make_latest":"true"})
+          verified = api("/releases/tags/" + tag)
+          require(api("/commits/" + tag)["sha"] == target, "release tag verification failed")
+          require(verified["tag_name"] == tag and not verified["draft"] and not verified["prerelease"], "release is not stable")
+          print("VERIFIED RELEASE:", verified["html_url"])
+          print("VERIFIED TARGET:", target)
