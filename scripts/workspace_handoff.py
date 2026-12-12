@@ -55,11 +55,12 @@ def reconcile(root,node_id,proposal_id,*,confirmed=False):
         canonical=next((n for n in graph["nodes"] if n["id"]==canonical_id),None)
         if not canonical or canonical["type"]!=expected["params"]["type"] or canonical["label"]!=expected["params"]["title"]:
             raise ResearchError("Approved canonical item not found or changed")
-        if canonical_id in doc["parents"] or canonical_id in doc.get("node_details",{}) or canonical_id in doc.get("layout",{}) or canonical_id in doc.get("cameras",{}):
+        if canonical_id in doc["parents"] or canonical_id in doc.get("node_details",{}) or canonical_id in doc.get("layout",{}) or canonical_id in doc.get("cameras",{}) or canonical_id in doc.get("node_statuses",{}):
             raise ResearchError("Canonical item already has a workspace placement/profile; merge manually")
         if any(e["from"]==canonical_id or e["to"]==canonical_id for e in doc.get("draft_edges",{}).values()):
             raise ResearchError("Canonical item already has planning links; merge manually")
         c=copy.deepcopy(doc)
+        c.setdefault("node_statuses", {})[canonical_id] = c["draft_nodes"][node_id]["status"]
         del c["draft_nodes"][node_id]
         for k in ("parents","node_details","layout","cameras"):
             row=c.get(k,{})
