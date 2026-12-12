@@ -116,10 +116,81 @@ def _inspect(root):
                      "skill_file_present":not dest.is_symlink() and (dest/"SKILL.md").is_file()})
     return rows
 
+def _manifest_files(dest):
+    return json.loads((dest/MANIFEST).read_text(encoding="utf-8"))["files"]
+
+def _bundle_hashes(files):
+    return {rel:_hash(p) for rel,p in files.items()}
+
+def _fingerprint(hashes):
+    return hashlib.sha256(json.dumps(hashes,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+
+def _stage_bundle(dest,name,files,hashes):
+    dest.mkdir()
+    for rel,p in files.items():
+        out=dest/rel
+        out.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(p,out)
+    if _bundle_hashes({rel:dest/rel for rel in files})!=hashes:
+        raise ValueError("source changed during staging; retry after inspection")
+    manifest={"format":1,"skill":name,"files":hashes,"bundle_sha256":_fingerprint(hashes)}
+    (dest/MANIFEST).write_text(json.dumps(manifest,indent=2,sort_keys=True),encoding="utf-8")
+    if not _owned(dest,name):
+        raise ValueError("staged skill failed integrity check")
+
+def _upgrade_locked(root,bundles,new_hashes,old_hashes):
+    # Retain both previous bundles in one private backup. No project files are
+    # touched. A failed swap restores the old directories when safe; otherwise
+    # keep ALL copies and report their paths instead of overwriting user edits.
+    backup=Path(tempfile.mkdtemp(prefix=".rn-upgrade-backup-",dir=root))
+    stage=Path(tempfile.mkdtemp(prefix=".rn-upgrade-stage-",dir=root))
+    moved=[];published=[]
+    try:
+        for name in NAMES:
+            _stage_bundle(stage/name,name,bundles[name],new_hashes[name])
+        for name in NAMES:
+            dest=root/name
+            if not _owned(dest,name) or _manifest_files(dest)!=old_hashes[name]:
+                raise ValueError("installed skill changed during upgrade")
+            dest.rename(backup/name);moved.append(name)
+        for name in NAMES:
+            if not _owned(backup/name,name) or _manifest_files(backup/name)!=old_hashes[name]:
+                raise ValueError("backup integrity check failed")
+        for name in NAMES:
+            dest=root/name
+            if dest.exists() or dest.is_symlink():
+                raise ValueError("destination appeared during upgrade")
+            (stage/name).rename(dest);published.append(name)
+        if not all(_owned(root/n,n) and _manifest_files(root/n)==new_hashes[n] for n in NAMES):
+            raise ValueError("published bundle failed integrity check")
+    except Exception as exc:
+        for name in reversed(published):
+            dest=root/name
+            try:
+                if _owned(dest,name) and _manifest_files(dest)==new_hashes[name]:
+                    dest.rename(stage/name)
+            except (OSError,ValueError,KeyError):
+                pass
+        for name in reversed(moved):
+            dest=root/name
+            try:
+                if not dest.exists() and not dest.is_symlink():
+                    (backup/name).rename(dest)
+            except OSError:
+                pass
+        restored=all(_owned(root/n,n) and _manifest_files(root/n)==old_hashes[n] for n in NAMES)
+        if restored:
+            shutil.rmtree(stage)
+            if not any(backup.iterdir()):backup.rmdir()
+            raise ValueError("upgrade failed; previous installation restored: "+str(exc)) from exc
+        raise ValueError("upgrade interrupted; preserve and inspect backup "+str(backup)+" and stage "+str(stage)+": "+str(exc)) from exc
+    stage.rmdir()
+    return str(backup)
+
 def operate(root, action, apply=False, source=None):
     root=Path(root).expanduser().absolute()
     source=Path(source or Path(__file__).resolve().parents[1]).resolve()
-    if action not in ("install","uninstall","doctor"):
+    if action not in ("install","uninstall","doctor","upgrade"):
         raise ValueError("unknown action")
     rows=_inspect(root)
     result={"action":action,"root":str(root),"applied":False,"skills":rows,
@@ -130,14 +201,22 @@ def operate(root, action, apply=False, source=None):
         if any(r["exists"] for r in rows):
             raise ValueError("installation conflict; refusing to overwrite existing skills")
         bundles={n:_bundle_files(source,n) for n in NAMES}
+    elif action=="upgrade":
+        if not all(r["owned_unmodified"] for r in rows):
+            raise ValueError("upgrade requires both manifest-owned, unmodified bundles; back up manual/local edits separately")
+        bundles={n:_bundle_files(source,n) for n in NAMES}
+        old_hashes={n:_manifest_files(root/n) for n in NAMES}
+        new_hashes={n:_bundle_hashes(bundles[n]) for n in NAMES}
+        result["changes"]={n:{"before":_fingerprint(old_hashes[n]),"after":_fingerprint(new_hashes[n]),"added":sorted(set(new_hashes[n])-set(old_hashes[n])),"removed":sorted(set(old_hashes[n])-set(new_hashes[n])),"modified":sorted(k for k in set(old_hashes[n]) & set(new_hashes[n]) if old_hashes[n][k]!=new_hashes[n][k])} for n in NAMES}
+        result["up_to_date"]=old_hashes==new_hashes
     else:
         if not all(r["owned_unmodified"] for r in rows):
             raise ValueError("refusing to delete missing, modified, or unowned skills")
     for row in rows:
         dest=Path(row["path"]).resolve()
-        if dest==source or dest in source.parents:
+        if dest==source or dest in source.parents or source in dest.parents:
             raise ValueError("target overlaps source repository")
-    if not apply:
+    if not apply or (action=="upgrade" and result["up_to_date"]):
         return result
     root.mkdir(parents=True,exist_ok=True)
     lock=root/".research-navigator-install.lock"
@@ -145,7 +224,11 @@ def operate(root, action, apply=False, source=None):
     try:
         if _inspect(root)!=rows:
             raise ValueError("installation changed during preview; retry after inspection")
-        if action=="install":
+        if action=="upgrade":
+            if any(_manifest_files(root/n)!=old_hashes[n] for n in NAMES):
+                raise ValueError("installed bundle changed during preview")
+            result["backup"]=_upgrade_locked(root,bundles,new_hashes,old_hashes)
+        elif action=="install":
             with tempfile.TemporaryDirectory(prefix=".rn-stage-",dir=root) as tmp:
                 stage=Path(tmp)
                 for name,files in bundles.items():
@@ -205,12 +288,12 @@ def operate(root, action, apply=False, source=None):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action",choices=("install","uninstall","doctor"))
+    p.add_argument("action",choices=("install","uninstall","doctor","upgrade"))
     p.add_argument("--provider",choices=("shared","codex","deepseek"),default="shared")
     p.add_argument("--scope",choices=("project","user"),default="project")
     p.add_argument("--project",type=Path)
     p.add_argument("--skills-dir",type=Path,help="Explicit custom skill root; caller verifies runtime configuration")
-    p.add_argument("--apply",action="store_true",help="Actually write/remove owned skill bundles")
+    p.add_argument("--apply",action="store_true",help="Actually install/upgrade/remove owned skill bundles")
     a=p.parse_args()
     try:
         root=a.skills_dir or skill_root(a.provider,a.scope,a.project)
