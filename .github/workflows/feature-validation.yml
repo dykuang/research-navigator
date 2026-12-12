@@ -37,6 +37,20 @@ jobs:
         run: python -m compileall -q scripts evals
       - name: Full unit and regression suite
         run: python -m unittest discover -s evals -p "test_*.py" -v
+      - name: Checkout v0.7.0 release for installed upgrade UAT
+        uses: actions/checkout@v4
+        with:
+          ref: v0.7.0
+          path: ci-legacy-v07
+          persist-credentials: false
+      - name: Checkout v0.9.0 release for installed upgrade UAT
+        uses: actions/checkout@v4
+        with:
+          ref: v0.9.0
+          path: ci-legacy-v09
+          persist-credentials: false
+      - name: Installed-bundle upgrade and old-project compatibility
+        run: python evals/uat_v092_installed.py --legacy-v07 ci-legacy-v07 --legacy-v09 ci-legacy-v09
       - name: Historical research journeys
         run: |
           python evals/uat_v042_multiround.py
