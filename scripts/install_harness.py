@@ -46,6 +46,7 @@ def _bundle_files(source, name):
     if name == NAMES[0]:
         includes = ["SKILL.md","README.md","LICENSE","references","scripts","templates","vendor"]
         root = source
+        if (source/"VERSION").is_file():includes.append("VERSION")
     else:
         includes = ["SKILL.md","references"]
         root = source / name
@@ -111,9 +112,17 @@ def _inspect(root):
         dest=root/name
         exists=dest.exists() or dest.is_symlink()
         owned=_owned(dest,name) if exists else False
-        rows.append({"skill":name,"path":str(dest),"exists":exists,
-                     "owned_unmodified":owned,
-                     "skill_file_present":not dest.is_symlink() and (dest/"SKILL.md").is_file()})
+        row={"skill":name,"path":str(dest),"exists":exists,
+             "owned_unmodified":owned,
+             "skill_file_present":not dest.is_symlink() and (dest/"SKILL.md").is_file()}
+        if owned:
+            try:
+                manifest=json.loads((dest/MANIFEST).read_text(encoding="utf-8"))
+                row["bundle_sha256"]=_fingerprint(manifest["files"])
+                row["version"]=(dest/"VERSION").read_text(encoding="utf-8").strip() if "VERSION" in manifest["files"] else None
+            except (OSError,ValueError,KeyError,TypeError):
+                row["owned_unmodified"]=False
+        rows.append(row)
     return rows
 
 def _manifest_files(dest):
@@ -142,8 +151,8 @@ def _upgrade_locked(root,bundles,new_hashes,old_hashes):
     # Retain both previous bundles in one private backup. No project files are
     # touched. A failed swap restores the old directories when safe; otherwise
     # keep ALL copies and report their paths instead of overwriting user edits.
-    backup=Path(tempfile.mkdtemp(prefix=".rn-upgrade-backup-",dir=root))
-    stage=Path(tempfile.mkdtemp(prefix=".rn-upgrade-stage-",dir=root))
+    backup=Path(tempfile.mkdtemp(prefix=".rn-upgrade-backup-",dir=root.parent))
+    stage=Path(tempfile.mkdtemp(prefix=".rn-upgrade-stage-",dir=root.parent))
     moved=[];published=[]
     try:
         for name in NAMES:
@@ -209,6 +218,7 @@ def operate(root, action, apply=False, source=None):
         new_hashes={n:_bundle_hashes(bundles[n]) for n in NAMES}
         result["changes"]={n:{"before":_fingerprint(old_hashes[n]),"after":_fingerprint(new_hashes[n]),"added":sorted(set(new_hashes[n])-set(old_hashes[n])),"removed":sorted(set(old_hashes[n])-set(new_hashes[n])),"modified":sorted(k for k in set(old_hashes[n]) & set(new_hashes[n]) if old_hashes[n][k]!=new_hashes[n][k])} for n in NAMES}
         result["up_to_date"]=old_hashes==new_hashes
+        result["target_version"]=(source/"VERSION").read_text(encoding="utf-8").strip() if (source/"VERSION").is_file() else None
     else:
         if not all(r["owned_unmodified"] for r in rows):
             raise ValueError("refusing to delete missing, modified, or unowned skills")
@@ -232,14 +242,7 @@ def operate(root, action, apply=False, source=None):
             with tempfile.TemporaryDirectory(prefix=".rn-stage-",dir=root) as tmp:
                 stage=Path(tmp)
                 for name,files in bundles.items():
-                    dest=stage/name
-                    dest.mkdir()
-                    for rel,p in files.items():
-                        out=dest/rel
-                        out.parent.mkdir(parents=True,exist_ok=True)
-                        shutil.copyfile(p,out)
-                    manifest={"format":1,"skill":name,"files":{rel:_hash(dest/rel) for rel in files}}
-                    (dest/MANIFEST).write_text(json.dumps(manifest,indent=2,sort_keys=True),encoding="utf-8")
+                    _stage_bundle(stage/name,name,files,_bundle_hashes(files))
                 published=[]
                 try:
                     for name in NAMES:
