@@ -2,6 +2,13 @@
 
 Current releases are listed on [GitHub Releases](https://github.com/dykuang/research-navigator/releases). Development snapshots and original detailed notes are preserved in [docs/development-history.md](docs/development-history.md); roadmaps and acceptance reports remain in [docs/](docs/). Entries marked Unreleased are integrated into main but have no corresponding official release.
 
+## Unreleased — v0.9.2 · Stability and recovery
+
+- Manifest-owned transactional skill upgrade with preview, retained backup, integrity verification and rollback; candidate VERSION and bundle hashes.
+- Workspace-only checkpoints before registry replacement, revision-bound restore and doctor/repair previews; fail closed on inconsistent authoritative data or redirected metadata.
+- Actual release upgrade/resume fixtures and file-boundary regressions. Native installed-client acceptance is separately tracked.
+- Updated installation, help, recovery and release readiness documentation.
+
 ## Unreleased — v0.9.1 · Canvas usability and file isolation
 
 - Independent editable planning status for populated nodes, canonical placements, shared references and groups, including incomplete.
@@ -17,7 +24,7 @@ Current releases are listed on [GitHub Releases](https://github.com/dykuang/rese
 - Controlled canonical promotion and safe relation replacement proposals; explicit terminal approval and reconciliation preserve scientific authority.
 - Feature-branch CI and synthetic previews. Completion branch validation and installed-client acceptance remain separate release gates.
 
-## Unreleased — v0.8 · Progressive Research Workspace & Lineage
+## v0.8 development — Progressive Research Workspace & Lineage (included in v0.9.0)
 
 - Repaired reciprocal navigation and added stage-based, progressively disclosed workspace, semantic node ordering and clearer relation lines.
 - Added Living Research Brief with current confirmed sections, source anchors and scope/revision review.
@@ -27,7 +34,7 @@ Current releases are listed on [GitHub Releases](https://github.com/dykuang/rese
 - Expanded cross-platform and real Chromium regression coverage. Actual installed-client and real-project visual acceptance remains separate.
 - Documentation reorganized around installation and usage.
 
-Merged [#108](https://github.com/dykuang/research-navigator/pull/108) and [#115](https://github.com/dykuang/research-navigator/pull/115). No v0.8 release has been published.
+Merged [#108](https://github.com/dykuang/research-navigator/pull/108) and [#115](https://github.com/dykuang/research-navigator/pull/115). No separate v0.8 Release was published; these changes shipped in v0.9.0.
 
 ## [v0.7.0](https://github.com/dykuang/research-navigator/releases/tag/v0.7.0) — 2026-11-28
 
