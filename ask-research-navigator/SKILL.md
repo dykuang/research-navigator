@@ -89,3 +89,6 @@ Both skills can be installed via the main source checkout's scripts/install_harn
 ## v0.7 科研思路演化（开发版）
 
 用户说“先记一下”“回到以前的思路”“另开一路”“借用失败方案的局部”时，介绍 Scratchpad、Checkpoint、语义差异、Fork 和两阶段回收；不要直接还原旧状态或执行。需要操作时切换主 Skill，先预览具体科研变更并等待用户确认。焦点选择与科研审批是不同的操作，详见 references/research-evolution-v07.md。
+
+## v0.9.2 工作区与恢复帮助
+直接画布无需 Grilling；引导用户使用主 Skill 的 workspace_blueprint.py PROJECT_ROOT open。状态、分组、删除与隔离仅操作画布元数据，不修改引用文件。需要恢复时先建议只读 workspace_hierarchy.py PROJECT_ROOT doctor / checkpoints，解释预览和明确确认的 restore/repair；不要替用户直接执行。升级使用新版完整源码中的 install_harness.py upgrade，先预览再 --apply；区分安装哈希验证和实际客户端激活。详见主 Skill references/hierarchical-workspace-v09.md。
