@@ -45,7 +45,7 @@ HTML 支持常用 Markdown 富文本与 LaTeX 数学公式，渲染资源本地�
 - Git 和 Python 3.10+（推荐 3.12）。Research Navigator 的常规运行使用 Python 标准库，不需要额外安装 Node.js 数学渲染依赖；Harness 自身依赖按其安装说明配置。
 - 用于查看生成 HTML 的现代浏览器（需支持 MathML）。
 
-当前 README 描述 `main` 上已合并的功能（含 v0.8 和数学公式修复）。**最新正式发布是 [v0.7.0](https://github.com/dykuang/research-navigator/releases/tag/v0.7.0)，v0.8 尚未正式发布。** 若需要本页介绍的 Blueprint Lite 等功能，请安装 `main`。
+**最新正式发布：[v0.9.0](https://github.com/dykuang/research-navigator/releases/tag/v0.9.0)**。v0.9.1 已合并 main，v0.9.2 是稳定性收尾开发版本；以 [Releases](https://github.com/dykuang/research-navigator/releases) 为准。需要可复现安装时检出具体 Release Tag；开发功能请检出对应提交。
 
 ### 1. 获取代码
 
@@ -110,7 +110,7 @@ python scripts/install_harness.py doctor --provider shared --scope project --pro
 
 </details>
 
-无 `--apply` 的安装或卸载命令只预览。安装器会安装两个 Skill：
+无 `--apply` 的安装、升级或卸载命令只预览。安装器会安装两个 Skill：
 
 - `research-navigator` — 主科研工作流。
 - `ask-research-navigator` — 使用帮助与工作流推荐。
@@ -152,7 +152,7 @@ Agent 会根据实际项目状态提问、记录确认后的答案，并在合�
 | | Blueprint Lite | 完整科研工作台 |
 | --- | --- | --- |
 | 适用情况 | 选题、开题、短期研究方案 | 长期、多路线、多实验科研 |
-| 使用入口 | 自然对话 / Grilling | 自然对话 / Grilling，按需启用画布 |
+| 使用入口 | 自然对话 / Grilling | 直接画布 / 模板 / 自然对话 / Grilling（可选） |
 | 主要输出 | 独立 HTML 蓝图 | 当前主线、阶段化节点图、实验/证据及论文素材 |
 | 是否需要启动本机服务 | 否 | 只读浏览不需要；语义提案可选 |
 | 能否继续升级 | 使用相同项目和确认记录进入完整模式 | 可以继续维护蓝图 |
@@ -180,6 +180,8 @@ Agent 会根据实际项目状态提问、记录确认后的答案，并在合�
 | 查看当前科研主线 | `python scripts/research_brief.py PROJECT_ROOT markdown` | Markdown |
 | 生成/更新完整工作台 | `python scripts/canvas_lifecycle.py PROJECT_ROOT generate --confirm` | `research/canvas/unified.html`、`research/dashboard/index.html` |
 | 查看访谈状态 | `python scripts/interview.py PROJECT_ROOT status` | 当前访谈 |
+| 工作区健康检查（v0.9.2） | `python scripts/workspace_hierarchy.py PROJECT_ROOT doctor` | 只读检查及修复预览 |
+| 工作区检查点 | `python scripts/workspace_hierarchy.py PROJECT_ROOT checkpoints` | 历史快照 |
 | 校验已有项目 | `python scripts/validate_state.py PROJECT_ROOT` | 状态校验报告 |
 
 已存在的 HTML 是快照；研究内容更新后按需重新生成并重新打开浏览器。Canvas 的同步更新策略也可以在明确授权后启用。
@@ -207,7 +209,14 @@ python scripts/research_lineage.py PROJECT_ROOT export --target CLAIM_ID --secti
 
 ## 更新与跨 Harness 使用
 
-在原源码仓库中运行 `git switch main` 和 `git pull --ff-only`。安装器不会直接覆盖既有 Skill；先停止相关会话、备份并使用相同的 provider/scope 执行 `doctor`，预览 `uninstall`，再对未修改的受管理安装执行 `uninstall --apply` 与 `install --apply`。手工安装或编辑过的目录需备份并手动处理。不要删除科研项目中的 `research/`。
+在原源码仓库获取目标版本；稳定版本请检出对应 Tag，开发版本才使用 `git switch main` / `git pull --ff-only`。从 v0.9.2 候选源码可使用安全升级：
+```bash
+python scripts/install_harness.py doctor --provider shared --scope user
+python scripts/install_harness.py upgrade --provider shared --scope user
+python scripts/install_harness.py upgrade --provider shared --scope user --apply
+python scripts/install_harness.py doctor --provider shared --scope user
+```
+先停止相关会话，并使用原安装的 provider/scope。升级拒绝修改过、缺失或无安装清单的 Skill；自动备份旧的两个 Skill 到安装根目录的相邻私有目录，失败时尝试回滚。保留备份并核对报告；若中断或回滚失败，停止并检查报告路径，不要强制清理。旧安装器无 upgrade 命令，需从新版源码执行。手工安装或编辑过的目录先独立备份、人工处理。升级不修改科研项目中的 research/。旧客户端不能保证读取新增工作区字段，回退 Skill 前请保留项目副本并检查兼容性。
 
 在 Codex 和 DeepSeek 之间继续同一项目时，使用相同科研根目录，显式加载 Skill，读取既有状态/访谈记录。安装位置、Skill 发现、原生选择器能力取决于实际客户端配置；本工具不会自动同步对话历史。详见 [Harness 兼容协议](references/harnesses/contract.md)。
 
