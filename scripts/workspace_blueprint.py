@@ -134,9 +134,11 @@ def build_plan(root):
                     ('<div data-rn-rich>'+esc(node.get("description",""))+'</div>' if d.get("summary") and node.get("description") else '')+
                     ''.join('<div data-rn-rich>'+esc(k+": "+v)+'</div>' for k,v in fields.items())+
                     ''.join('<p class="meta">Document: '+esc(p)+'</p>' for p in d.get("documents",[])))
+        # View-only hiding/isolation must not omit retained research records from the plan export.
+        full_doc=dict(doc);full_doc.pop("view",None)
         def branch(scope=None):
             rows=[]
-            view=project(graph,doc,scope)
+            view=project(graph,full_doc,scope)
             for n in view["nodes"]:
                 children=branch(n["id"]) if n["child_count"] and not n.get("alias") else ""
                 rows.append('<details><summary>'+esc(n["label"])+'</summary>'+content(n)+children+'</details>')
@@ -144,7 +146,7 @@ def build_plan(root):
         relations=''.join('<li>'+esc(labels.get(e["from"],e["from"])+" — "+e["type"]+" → "+labels.get(e["to"],e["to"]))+'</li>'
                           for e in doc.get("draft_edges",{}).values())
         out=paths(root)["root"]/"research"/"brief"/"canvas-blueprint.html"
-        src='<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>Canvas research blueprint</title><style>body{max-width:900px;margin:40px auto;padding:16px;font:16px system-ui;color:#203247;background:#f4f7fa}details{background:white;border:1px solid #dce4eb;padding:10px 16px;margin:8px 0;border-radius:8px}summary{cursor:pointer;font-weight:600}p{white-space:pre-wrap;overflow-wrap:anywhere}.meta{color:#60758b;font-size:12px}</style></head><body><h1>Canvas research blueprint</h1><p>Editable planning snapshot; not verified evidence or interview consensus. Workspace revision '+str(doc["revision"])+'</p>'+branch()+'<details><summary>Draft relations</summary><ul>'+relations+'</ul></details></body></html>'
+        src='<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>Canvas research blueprint</title><style>body{max-width:900px;margin:40px auto;padding:16px;font:16px system-ui;color:#203247;background:#f4f7fa}details{background:white;border:1px solid #dce4eb;padding:10px 16px;margin:8px 0;border-radius:8px}summary{cursor:pointer;font-weight:600}p{white-space:pre-wrap;overflow-wrap:anywhere}.meta{color:#60758b;font-size:12px}</style></head><body><h1>Canvas research blueprint</h1><p>Editable planning snapshot; includes retained nodes even if hidden in the canvas. not verified evidence or interview consensus. Workspace revision '+str(doc["revision"])+'</p>'+branch()+'<details><summary>Draft relations</summary><ul>'+relations+'</ul></details></body></html>'
         from rich_text import inject
         atomic_text(out,inject(src,hashed_csp=True))
         return {"path":str(out),"workspace_revision":doc["revision"],"scientific_state_changed":False}
