@@ -139,7 +139,7 @@ def validate(doc, graph):
         if not ok:
             raise ResearchError(msg)
     require(isinstance(doc, dict) and set(empty(None)) <= set(doc)
-            and not set(doc) - set(empty(None)) - {"draft_nodes", "draft_edges", "node_details", "layout", "wire_routes", "cameras", "node_statuses"}, "Invalid hierarchy fields")
+            and not set(doc) - set(empty(None)) - {"draft_nodes", "draft_edges", "node_details", "layout", "wire_routes", "cameras", "node_statuses", "view"}, "Invalid hierarchy fields")
     require(doc["schema_version"] == SCHEMA and doc["project_id"] == graph["project_id"], "Hierarchy schema/project mismatch")
     require(type(doc["revision"]) is int and doc["revision"] >= 0, "Invalid hierarchy revision")
     groups, parents, refs = (doc[k] for k in ("containers", "parents", "references"))
@@ -210,7 +210,15 @@ def validate(doc, graph):
         require(isinstance(camera, dict) and set(camera) == {"x","y","z"}, "Invalid camera")
         require(point({"x":camera["x"],"y":camera["y"]}) and type(camera["z"]) in (int,float)
                 and math.isfinite(camera["z"]) and .15 <= camera["z"] <= 4, "Invalid camera coordinates")
-    edge_ids = {e["id"] for e in graph["edges"] if isinstance(e.get("id"),str)} | set(links)
+    canonical_edge_ids = {e["id"] for e in graph["edges"] if isinstance(e.get("id"),str)}
+    view = doc.get("view", {})
+    require(isinstance(view, dict) and set(view) <= {"hidden_nodes", "hidden_edges", "isolated_nodes"}, "Invalid workspace visibility fields")
+    for key, allowed in (("hidden_nodes", canonical), ("hidden_edges", canonical_edge_ids), ("isolated_nodes", owners)):
+        rows = view.get(key, {})
+        require(isinstance(rows, dict) and all(i in allowed and v is True for i,v in rows.items()), "Invalid workspace visibility: " + key)
+    require(sum(map(len, (groups, parents, refs, drafts, links, details, layout, routes, cameras, statuses))) +
+            sum(len(rows) for rows in view.values()) <= MAX_ROWS, "Hierarchy too large")
+    edge_ids = canonical_edge_ids | set(links)
     for ident, route in routes.items():
         require(ident in edge_ids, "Unknown wire route")
         require(isinstance(route, dict) and set(route) == {"scope","points"}, "Invalid wire route")
@@ -272,11 +280,23 @@ def project(graph, doc, scope=None):
     owners = set(canonical) | set(groups) | set(drafts)
     if scope is not None and (not isinstance(scope, str) or scope not in owners):
         raise ResearchError("Unknown scope")
+    view = doc.get("view", {})
+    hidden_nodes = view.get("hidden_nodes", {})
+    hidden_edges = view.get("hidden_edges", {})
+    isolated_nodes = view.get("isolated_nodes", {})
+    def hidden(ident):
+        while ident is not None:
+            if ident in hidden_nodes:
+                return True
+            ident = refs[ident]["parent"] if ident in refs else parents.get(ident)
+        return False
     children = defaultdict(list)
     for ident in sorted(owners):
-        children[parents.get(ident)].append(ident)
+        if not hidden(ident):
+            children[parents.get(ident)].append(ident)
     for ident in sorted(refs):
-        children[refs[ident]["parent"]].append(ident)
+        if not hidden(ident):
+            children[refs[ident]["parent"]].append(ident)
     def placement(ident):
         if ident in groups:
             node = dict(id=ident, label=groups[ident], type="Group", statuses={}, description="")
@@ -298,6 +318,8 @@ def project(graph, doc, scope=None):
         node["child_count"] = len(children.get(ident, []))
         return node
     def visible(ident):
+        if hidden(ident):
+            return None
         while ident is not None:
             if ident == scope:
                 return None
@@ -311,7 +333,11 @@ def project(graph, doc, scope=None):
             dict(e, id=i, draft=True, group_link=e["from"] in groups or e["to"] in groups,
                  provenance={"collection": "workspace-draft", "scientifically_verified": False})
             for i, e in draft_edges(doc).items()]:
+        if edge["id"] in hidden_edges or hidden(edge["from"]) or hidden(edge["to"]):
+            continue
         a, b = visible(edge["from"]), visible(edge["to"])
+        if any(i in isolated_nodes for i in (edge["from"], edge["to"], a, b)):
+            continue
         if a and b and a != b:
             edges.append(dict(edge, **{"from": a, "to": b,
                                       "original_from": edge["from"], "original_to": edge["to"]}))
