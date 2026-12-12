@@ -8,6 +8,7 @@ description: Use when a student or advisor wants to initiate, scope, investigate
 面向学生和导师的交互式科研工作流 Skill。**五个研究模块共享一个状态与证据系统**，可并行、回退、跨会话恢复；不要把它当作五次孤立问答。默认使用中文，保留学术术语的英文原文。
 
 ## v0.9 · 双入口研究工作台（Canvas-first / Conversation-first）
+- **画布与文件系统严格分离**：节点/连线/Group 的删除、隔离、修改、移动、解除分组、引用路径调整和草稿 apply 仅改变工作区元数据，不代表用户授权删除、修改、移动、重命名或创建任何实际实验文件、脚本、数据集、Markdown 或结果。Group 不是系统文件夹。正式实体在画布中隐藏/隔离也不删除原始科研记录。真实文件操作需要独立明确的任务授权；不得将节点删除或修改解释为文件操作。`init-note` 仅在用户另行明确要求创建笔记时执行，并且不得覆盖已有文件。
 - 用户可直接进入画布，创建空白项目、选择可编辑模板、导入已确认 Brief 或继续已有工作区。**Grilling 永远不是画布的前置条件**；只有用户要求访谈时才启动。读取 [v0.9 工作台协议](references/hierarchical-workspace-v09.md) 后再执行相关命令。
 - 直接入口：`python scripts/workspace_blueprint.py PROJECT_ROOT open`；若为新项目，经明确授权附加 `--name "项目名"`。打开 `research/canvas/hierarchy.html`。用户要求空白画布时不要自动添加模板。需要模板或 Brief 导入时，先预览并确认；未回答的问题不得作为已确认内容。
 - 使用 `workspace_hierarchy.py` 的版本校验候选文件管理节点、边、层级、参数和文档引用；不直接写 hierarchy.json。保存后明确重建 HTML。生成独立画布蓝图使用 `workspace_blueprint.py PROJECT_ROOT build-plan`，不覆盖 Blueprint Lite，也不把草稿当作科研证据。

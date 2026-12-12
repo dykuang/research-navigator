@@ -43,6 +43,12 @@ def main(screenshots=None):
                 page.locator("#redo-all").click()
                 idea.click()
                 expect(page.locator("#edit-desc")).to_have_value(r"Formula: $x^2+y^2$ and **plan**.")
+                idea_id=idea.get_attribute("data-id")
+                page.locator("#node-planning-status").select_option("incomplete")
+                page.locator("#planning-save").click()
+                expect(idea).to_have_attribute("data-planning-status","incomplete")
+                expect(page.locator("#edit-status")).to_have_value("incomplete")
+                expect(page.locator("#edit-desc")).to_have_value(r"Formula: $x^2+y^2$ and **plan**.")
                 idea.click(modifiers=["Shift"])
                 method.click(modifiers=["Shift"])
                 expect(page.locator(".multi-selected")).to_have_count(1)
@@ -66,6 +72,7 @@ def main(screenshots=None):
                 file=Path(td)/"candidate.json";dl.value.save_as(str(file))
                 candidate=json.loads(file.read_text(encoding="utf-8"))
                 assert candidate["hierarchy"]["cameras"]
+                assert candidate["hierarchy"]["draft_nodes"][idea_id]["status"]=="incomplete"
                 graph=unified_graph(root)
                 save(root,candidate["hierarchy"],expected_revision=candidate["hierarchy"]["revision"],
                      expected_research_revision=candidate["research_revision"])

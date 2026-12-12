@@ -55,11 +55,12 @@ def reconcile(root,node_id,proposal_id,*,confirmed=False):
         canonical=next((n for n in graph["nodes"] if n["id"]==canonical_id),None)
         if not canonical or canonical["type"]!=expected["params"]["type"] or canonical["label"]!=expected["params"]["title"]:
             raise ResearchError("Approved canonical item not found or changed")
-        if canonical_id in doc["parents"] or canonical_id in doc.get("node_details",{}) or canonical_id in doc.get("layout",{}) or canonical_id in doc.get("cameras",{}):
+        if canonical_id in doc["parents"] or canonical_id in doc.get("node_details",{}) or canonical_id in doc.get("layout",{}) or canonical_id in doc.get("cameras",{}) or canonical_id in doc.get("node_statuses",{}):
             raise ResearchError("Canonical item already has a workspace placement/profile; merge manually")
         if any(e["from"]==canonical_id or e["to"]==canonical_id for e in doc.get("draft_edges",{}).values()):
             raise ResearchError("Canonical item already has planning links; merge manually")
         c=copy.deepcopy(doc)
+        c.setdefault("node_statuses", {})[canonical_id] = c["draft_nodes"][node_id]["status"]
         del c["draft_nodes"][node_id]
         for k in ("parents","node_details","layout","cameras"):
             row=c.get(k,{})
@@ -71,6 +72,8 @@ def reconcile(root,node_id,proposal_id,*,confirmed=False):
         for edge in c.get("draft_edges",{}).values():
             for k in ("from","to"):
                 if edge[k]==node_id:edge[k]=canonical_id
+        isolated=c.get("view",{}).get("isolated_nodes",{})
+        if node_id in isolated:isolated[canonical_id]=isolated.pop(node_id)
         for route in c.get("wire_routes",{}).values():
             if route["scope"]==node_id:route["scope"]=canonical_id
         updated=save_locked(root,graph,c,expected_revision=doc["revision"],expected_research_revision=graph["project_revision"])
@@ -92,8 +95,10 @@ def reconcile_edge(root,proposal_id,*,confirmed=False):
         file=registry_path(root)
         if not file.exists():return {"removed":False}
         doc=read_json(file)
-        if old not in doc.get("wire_routes",{}):return {"removed":False}
-        c=copy.deepcopy(doc);del c["wire_routes"][old]
+        if old not in doc.get("wire_routes",{}) and old not in doc.get("view",{}).get("hidden_edges",{}):return {"removed":False}
+        c=copy.deepcopy(doc)
+        c.get("wire_routes",{}).pop(old,None)
+        c.get("view",{}).get("hidden_edges",{}).pop(old,None)
         validate(c,graph)
         for profile in c.get("node_details",{}).values():
             for relative in profile["documents"]:resolve_document(root,relative)

@@ -59,6 +59,10 @@ def main(screenshots=None):
                 if screenshots:
                     page.screenshot(path=str(screenshots / "01-overview.png"))
                 # Existing canonical node and its linked file have a real parameter profile.
+                node(METHODS).click()
+                page.locator("#node-planning-status").select_option("incomplete")
+                page.locator("#planning-save").click()
+                expect(node(METHODS)).to_have_attribute("data-planning-status","incomplete")
                 node(METHODS).dblclick()
                 method=node(ids["method"])
                 expect(method).to_contain_text("Mechanism")
@@ -67,6 +71,15 @@ def main(screenshots=None):
                 expect(page.locator("#field-mechanism")).to_have_value("Weighted combination of two fictional retrieval scores")
                 expect(page.locator("#document-list a")).to_have_attribute("href","../../"+DEMO_NOTE)
                 assert (root/DEMO_NOTE).is_file()
+                page.locator("#node-planning-status").select_option("completed")
+                page.locator("#planning-save").click()
+                expect(method).to_have_attribute("data-planning-status","completed")
+                expect(method).to_contain_text("Mechanism")
+                expect(page.locator("#document-list a")).to_have_attribute("href","../../"+DEMO_NOTE)
+                page.locator("#undo-all").click()
+                expect(method).to_have_attribute("data-planning-status","")
+                page.locator("#redo-all").click()
+                expect(method).to_have_attribute("data-planning-status","completed")
                 crumb("Project").click()
                 node(VALIDATION).dblclick()
                 expect(crumb("Validation plan")).to_be_visible()
@@ -75,6 +88,10 @@ def main(screenshots=None):
                 expect(node(ALIAS)).to_have_class(__import__("re").compile(r"\balias\b"))
                 node(ALIAS).click()
                 expect(page.locator("#detail")).to_contain_text(ids["dataset"])
+                expect(page.locator("#field-size")).to_have_value("100 synthetic rows")
+                page.locator("#node-planning-status").select_option("inactive")
+                page.locator("#planning-save").click()
+                expect(node(ALIAS)).to_have_attribute("data-planning-status","inactive")
                 expect(page.locator("#field-size")).to_have_value("100 synthetic rows")
                 expect(page.locator("#boundary")).to_contain_text("depends-on")
                 target = node(ids["experiment"])
@@ -142,7 +159,7 @@ def main(screenshots=None):
                 expect(page.locator('#lines path[data-relation="precedes"][stroke-dasharray]')).to_have_count(1)
                 page.locator('#link-list select').select_option("motivates")
                 expect(page.locator('#lines path[data-relation="motivates"][stroke-dasharray]')).to_have_count(1)
-                page.locator("#link-list button").click()
+                page.locator("#link-list .draft-link-remove").click()
                 expect(page.locator('#lines path[data-relation="motivates"][stroke-dasharray]')).to_have_count(0)
                 page.locator("#relation").select_option("precedes")
                 drag_link(group,peer)
@@ -189,7 +206,7 @@ def main(screenshots=None):
                     page.mouse.up()
                     expect(page.locator('#lines path[data-relation="supports"][stroke-dasharray]')).to_have_count(1)
                 connect_draft()
-                page.locator("#link-list button").click()
+                page.locator("#link-list .draft-link-remove").click()
                 expect(page.locator('#lines path[data-relation="supports"][stroke-dasharray]')).to_have_count(0)
                 connect_draft()
                 page.locator("#add-node").click()
@@ -289,6 +306,7 @@ def main(screenshots=None):
                 page.once("dialog", lambda d: d.accept("Temporary ungroup test"))
                 page.locator("#add").click()
                 temp_group=page.locator(".node.Group").filter(has_text="Temporary ungroup test")
+                page.locator("#frame-all").click()
                 drop_into(note,temp_group)
                 expect(node(note_id)).to_have_count(0)
                 temp_group.click()
@@ -356,6 +374,9 @@ def main(screenshots=None):
                 dl.value.save_as(str(draft_file))
                 candidate = json.loads(draft_file.read_text(encoding="utf-8"))
                 assert candidate["hierarchy"]["parents"][ids["experiment"]] == gid
+                assert candidate["hierarchy"]["node_statuses"][METHODS]=="incomplete"
+                assert candidate["hierarchy"]["node_statuses"][ids["method"]]=="completed"
+                assert candidate["hierarchy"]["node_statuses"][ids["dataset"]]=="inactive"
                 assert candidate["hierarchy"]["draft_nodes"][did]["title"] == "Synthetic planned evidence"
                 assert candidate["hierarchy"]["node_details"][did]["fields"]["claim"] == "Toy claim only"
                 assert candidate["hierarchy"]["layout"][did] != candidate["hierarchy"]["layout"][ids["experiment"]]
@@ -394,6 +415,7 @@ def main(screenshots=None):
             page.locator('.node[data-id="' + VALIDATION + '"]').dblclick()
             page.locator('.node[data-id="' + EXPERIMENTS + '"]').dblclick()
             expect(page.locator('#lines path[data-relation="precedes"][stroke-dasharray]')).to_have_count(1)
+            expect(page.locator('.node[data-id="'+ALIAS+'"]')).to_have_attribute("data-planning-status","inactive")
             page.locator('.node[data-id="' + gid + '"]').dblclick()
             expect(page.locator('.node[data-id="' + ids["experiment"] + '"]')).to_be_visible()
             expect(page.locator('.node[data-id="' + did + '"]')).to_contain_text("Synthetic planned evidence")

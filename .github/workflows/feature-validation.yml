@@ -67,6 +67,7 @@ jobs:
         run: |
           python evals/browser_check_hierarchy.py --screenshots ci-output/screenshots
           python evals/browser_check_workspace_completion.py --screenshots ci-output/screenshots
+          python evals/browser_check_workspace_usability.py --screenshots ci-output/screenshots
       - name: Legacy and unified browser regressions
         run: |
           python evals/browser_check_unified.py
@@ -105,7 +106,7 @@ jobs:
       - name: Explain how to open preview
         run: |
           echo '### Synthetic offline preview' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Download the research-workspace-preview artifact, extract the entire ZIP, and open canvas/hierarchy.html. Preview generation alone is not proof of test success.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Download the research-workspace-preview artifact, extract the entire ZIP, and open index.html for the editable example or protected example. Preview generation alone is not proof of test success.' >> "$GITHUB_STEP_SUMMARY"
   gate:
     name: Feature branch test gate
     if: ${{ always() }}

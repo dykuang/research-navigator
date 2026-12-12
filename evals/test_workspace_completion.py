@@ -11,7 +11,7 @@ from rn_interview import start, add_questions, answer, read as read_interview, i
 from rn_proposals import queue_proposal, approve_proposal, preview_proposal
 from workspace_blueprint import preview, apply, build_plan
 from workspace_handoff import promotion, reconcile, edge_request, reconcile_edge
-from workspace_hierarchy import read, save, validate
+from workspace_hierarchy import read, save, validate, project
 from unified_graph import unified_graph
 
 class CompletionTests(unittest.TestCase):
@@ -68,7 +68,7 @@ class CompletionTests(unittest.TestCase):
         ident="draft:"+"a"*32;edge="draft-link:"+"b"*32;group="group:"+"c"*32
         g,d=self.state()
         d["containers"][group]="Plan";d["parents"][ident]=group
-        d["draft_nodes"]={ident:{"type":"Idea","title":"Toy idea","description":"Unverified","status":"created"}}
+        d["draft_nodes"]={ident:{"type":"Idea","title":"Toy idea","description":"Unverified","status":"incomplete"}}
         d["draft_edges"]={edge:{"from":ident,"to":"item:"+target["id"],"type":"depends-on"}}
         d["node_details"]={ident:{"summary":"Toy","fields":{"core_idea":"Test"},"documents":[]}}
         d["layout"]={ident:{"x":12,"y":25}}
@@ -89,6 +89,7 @@ class CompletionTests(unittest.TestCase):
         self.assertEqual(d["node_details"][new]["fields"]["core_idea"],"Test")
         self.assertEqual(d["layout"][new]["x"],12)
         self.assertEqual(d["cameras"][new]["z"],.8)
+        self.assertEqual(d["node_statuses"][new],"incomplete")
         self.assertEqual(load(self.root),after)
         with self.assertRaises(ResearchError):reconcile(self.root,ident,pid,confirmed=True)
     def test_safe_canonical_replacement_and_route_repair(self):
@@ -111,6 +112,41 @@ class CompletionTests(unittest.TestCase):
         self.assertNotIn(e["id"],d["wire_routes"])
         self.assertIn({"from":a["id"],"to":b["id"],"type":"depends-on"},load(self.root)["relations"])
         self.assertNotIn({"from":a["id"],"to":b["id"],"type":"tests"},load(self.root)["relations"])
+    def test_independent_status_for_populated_nodes_groups_and_aliases(self):
+        item=add_item(self.root,kind="Hypothesis",title="Populated hypothesis",module="topic",
+                      description="Detailed existing content")
+        graph,d=self.state()
+        canonical="item:"+item["id"]
+        group="group:"+"1"*32
+        alias="ref:"+"2"*32
+        draft="draft:"+"3"*32
+        d["containers"][group]="Plan"
+        d["references"][alias]={"target":canonical,"parent":group}
+        d["draft_nodes"]={draft:{"type":"Idea","title":"Populated draft",
+                                 "description":"Existing draft content","status":"incomplete"}}
+        d["node_details"]={canonical:{"summary":"Existing summary","fields":{"statement":"Toy proposition"},
+                                     "documents":["research/notes/hypothesis.md"]}}
+        d["node_statuses"]={canonical:"active",group:"incomplete"}
+        before=load(self.root)
+        updated=self.save(graph,d)
+        original=next(n for n in graph["nodes"] if n["id"]==canonical)
+        # A projected annotation must leave every original scientific field intact.
+        rows={n["id"]:n for n in project(graph,updated)["nodes"]}
+        self.assertEqual(rows[canonical]["statuses"],dict(original["statuses"],planning_status="active"))
+        self.assertEqual(rows[group]["statuses"]["planning_status"],"incomplete")
+        self.assertEqual(rows[draft]["statuses"]["planning_status"],"incomplete")
+        linked=next(n for n in project(graph,updated,group)["nodes"] if n["id"]==alias)
+        self.assertEqual(linked["statuses"]["planning_status"],"active")
+        self.assertEqual(linked["workspace_details"],d["node_details"][canonical])
+        self.assertEqual(load(self.root),before)
+        self.assertEqual(read(self.root,graph)["node_statuses"],d["node_statuses"])
+        for key,value in ((canonical,"verified"),(alias,"active"),(draft,"active"),("unknown","created")):
+            bad=copy.deepcopy(updated);bad["node_statuses"][key]=value
+            with self.assertRaises(ResearchError):validate(bad,graph)
+        # Old registries with no status annotation remain valid.
+        legacy=copy.deepcopy(updated);del legacy["node_statuses"]
+        validate(legacy,graph)
+
     def test_port_policy_and_camera_bounds(self):
         p=preview(self.root,"starter");apply(self.root,"starter",approval_digest=p["approval_digest"],confirmed=True)
         g,d=self.state();nodes=d["draft_nodes"]
