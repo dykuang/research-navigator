@@ -169,6 +169,20 @@ def run(screenshots=None):
                 expect(node(hyp)).to_have_count(0)
                 expect(node(method)).to_have_count(0)
                 unchanged()
+                # Second round: fully delete the experiment itself after reload,
+                # apply that deletion, and verify the actual files still exist.
+                page.locator("#frame-all").click()
+                node(exp).click()
+                accept(lambda:page.locator("#remove").click())
+                expect(node(exp)).to_have_count(0)
+                final=apply_download(page,root,td/"deleted-experiment-candidate.json")
+                assert exp not in final["draft_nodes"] and exp not in final["node_details"]
+                assert exp not in final["view"]["isolated_nodes"]
+                unchanged()
+                build_hierarchy(root)
+                page.reload()
+                expect(node(exp)).to_have_count(0)
+                unchanged()
                 assert not errors,errors
             except Exception:
                 if screenshots:page.screenshot(path=str(screenshots/"usability-editable-failure.png"))
