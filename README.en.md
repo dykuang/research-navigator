@@ -29,7 +29,7 @@ Follow a mathematics research topic from candidate directions and constraints th
 
 ## Install
 
-Requires Git, Python 3.10+ (3.12 recommended), an Agent Harness with filesystem and terminal access, and a modern browser. This README describes the current `main` branch, which includes unreleased v0.8 features and math rendering. The latest stable release is [v0.7.0](https://github.com/dykuang/research-navigator/releases/tag/v0.7.0).
+Requires Git, Python 3.10+ (3.12 recommended), an Agent Harness with filesystem and terminal access, and a modern browser. The latest published stable release is [v0.9.0](https://github.com/dykuang/research-navigator/releases/tag/v0.9.0). v0.9.1 is merged into main; v0.9.2 is a stability candidate. Pin a release tag for reproducibility; see [Releases](https://github.com/dykuang/research-navigator/releases).
 
 ```bash
 git clone https://github.com/dykuang/research-navigator.git
@@ -98,7 +98,14 @@ The workspace contains `research/canvas/unified.html` and `research/dashboard/in
 
 ## Update and resume
 
-Update the source checkout with `git switch main` and `git pull --ff-only`. The installer refuses to overwrite existing skills. Stop the running skill processes, back up the installed bundles, inspect with doctor, preview uninstall, then uninstall unmodified owned bundles with `--apply` and reinstall. Preserve hand-edited or manually installed bundles separately. Research project data is not removed. Rebuild old HTML with the updated skill.
+Check out the target release tag (or the desired development commit) in the full source repository. Stop the running skill processes. From v0.9.2 candidate source, use the original provider and scope:
+```bash
+python scripts/install_harness.py doctor --provider shared --scope user
+python scripts/install_harness.py upgrade --provider shared --scope user
+python scripts/install_harness.py upgrade --provider shared --scope user --apply
+python scripts/install_harness.py doctor --provider shared --scope user
+```
+The upgrade refuses modified, missing or unowned bundles, stages and verifies new files, retains both old bundles in a private sibling backup directory and attempts rollback on failure. Preserve backups; inspect reported paths after interruption. For old/manual installations, use the new full checkout and resolve ownership conflicts manually without overwriting edits. Project research files are untouched. Old clients may not read new workspace fields, so check compatibility before rolling back. Rebuild HTML with the updated skill. Workspace doctor/checkpoints/restore/repair are described in the [workspace guide](references/hierarchical-workspace-v09.md).
 
 Use the same research root when switching between Codex and DSH. Explicitly reload the skill and recover the saved state; the tools do not automatically transfer chat transcripts.
 
