@@ -23,6 +23,38 @@ class HierarchyTests(unittest.TestCase):
         self.doc["containers"]={G:"Validation",H:"Nested"}
         self.doc["parents"]={H:G,A:H}
         self.doc["references"]={R:{"target":B,"parent":H}}
+    def test_view_visibility_is_separate_from_canonical_and_owned_data(self):
+        d="draft:"+"9"*32
+        link="draft-link:"+"8"*32
+        self.doc["draft_nodes"]={d:{"type":"Note","title":"Child note",
+                                    "description":"Retained text","status":"incomplete"}}
+        self.doc["parents"][d]=A
+        self.doc["draft_edges"]={link:{"from":d,"to":B,"type":"precedes"}}
+        self.doc["view"]={"hidden_nodes":{A:True},"hidden_edges":{},"isolated_nodes":{}}
+        before=copy.deepcopy(self.graph)
+        old=copy.deepcopy(self.doc)
+        self.assertEqual({n["id"] for n in project(self.graph,self.doc,H)["nodes"]},{R})
+        self.assertEqual(project(self.graph,self.doc)["edges"],[])
+        self.assertEqual(self.doc,old)
+        self.doc["view"]["hidden_nodes"].clear()
+        self.assertEqual({n["id"] for n in project(self.graph,self.doc,H)["nodes"]},{A,R})
+        self.assertEqual(len(project(self.graph,self.doc)["edges"]),2)
+        self.doc["view"]["isolated_nodes"][A]=True
+        top=project(self.graph,self.doc)
+        self.assertEqual({n["id"] for n in top["nodes"]},{G,B})
+        self.assertEqual(len(top["edges"]),1) # child link is projected through the outer group
+        self.assertEqual(project(self.graph,self.doc,H)["external_edges"],[])
+        self.doc["view"]["isolated_nodes"].clear()
+        self.doc["view"]["hidden_edges"]["edge:1"]=True
+        self.assertEqual([e["id"] for e in project(self.graph,self.doc)["edges"]],[link])
+        self.assertEqual(self.graph,before)
+        self.assertEqual(self.doc["draft_nodes"][d]["description"],"Retained text")
+        for key,ident,value in (("hidden_nodes",d,True),("hidden_edges",link,True),
+                                ("isolated_nodes",R,True),("hidden_nodes",A,False),
+                                ("hidden_edges","unknown",True)):
+            bad=copy.deepcopy(self.doc);bad["view"][key][ident]=value
+            with self.assertRaises(ResearchError):validate(bad,self.graph)
+
     def test_nested_projection(self):
         before=copy.deepcopy(self.graph)
         top=project(self.graph,self.doc)
