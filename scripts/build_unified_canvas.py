@@ -23,16 +23,16 @@ def build_unified(root):
              " | interview revision " + str(graph["interview"]["revision"]) +
              " | context revision " + str(graph["context_revision"]) +
              " | regenerate and reload manually; current freshness is unknown offline.")
-    if "<aside><div>" not in src:
+    if "<!-- snapshot provenance -->" not in src:
         raise ResearchError("unified canvas provenance insertion point missing")
-    src = src.replace("<aside><div>", '<aside><div><p id="rn-snapshot-provenance" class="info">' + html.escape(stamp) + '</p>', 1)
+    src = src.replace("<!-- snapshot provenance -->", '<p id="rn-snapshot-provenance" class="info">' + html.escape(stamp) + '</p>', 1)
+    src = src.replace("<!-- offline workspace -->", '<a href="hierarchy.html">节点工作台</a>', 1)
     # Split the original template once; never replace placeholders inside injected JSON.
     import re
     payloads = {"__RN_GRAPH_JSON__": embedded_json(graph), "__RN_VIEWS_JSON__": embedded_json(views)}
     output = re.sub(r"__RN_GRAPH_JSON__|__RN_VIEWS_JSON__", lambda m: payloads[m.group()], src)
     from build_hierarchy_canvas import build_hierarchy
     build_hierarchy(root)
-    output = output.replace("<aside><div>", '<aside><div><p><a href="hierarchy.html">Hierarchical Workspace (v0.9 preview)</a></p>', 1)
     destination = paths(root)["root"] / "research" / "canvas" / "unified.html"
     from rich_text import inject
     atomic_text(destination, inject(output))

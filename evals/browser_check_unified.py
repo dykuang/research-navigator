@@ -10,7 +10,7 @@ from http.server import ThreadingHTTPServer
 from playwright.sync_api import sync_playwright, expect
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from rn_core import init_project, add_item, load
+from rn_core import init_project, add_item, add_relation, change_status, load
 from rn_domain import create_milestone, create_session, session_entity_link
 from rn_interview import start, add_questions, answer, read
 from rn_proposals import approve_proposal
@@ -80,6 +80,13 @@ def main():
                 page.locator("#briefLink").click()
                 expect(page).to_have_url(base+"/dashboard/index.html#brief")
                 expect(page.locator("#view-brief")).to_be_visible()
+                page.locator('[data-view="items"]').click()
+                page.locator('#itemsRows [data-open="'+idea["id"]+'"]').click()
+                page.locator("#locate-item").click()
+                expect(page.locator("#projectName")).to_contain_text("实时修订")
+                expect(page.locator("#details")).to_contain_text(idea["title"])
+                page.locator("#briefLink").click()
+                expect(page.locator("#view-brief")).to_be_visible()
                 page.locator("#canvasNav").click()
                 expect(page).to_have_url(base+"/unified")
                 expect(page.locator("#projectName")).to_contain_text("实时修订")
@@ -104,6 +111,8 @@ def main():
                 expect(editor.locator("pre")).to_contain_text("Original alternative hypothesis")
                 expect(editor.locator("pre")).to_contain_text("Optional boundary condition")
                 assert read(root)==before_interview
+                if not page.locator("#sessionInspector").evaluate("panel => panel.open"):
+                    page.locator("#sessionInspector summary").click()
                 page.locator("#sessionProviderFilter").select_option("deepseek")
                 page.locator('[data-node="item:'+idea["id"]+'"]').click()
                 expect(page.locator("#sessionRecords")).to_contain_text("deepseek")
@@ -163,6 +172,8 @@ def main():
                 approve_proposal(root,pending[0].stem,confirmed=True)
                 page.locator("#refreshSemantic").click()
                 page.locator('[data-node="'+source+'"]').click()
+                if not page.locator("#sessionInspector").evaluate("panel => panel.open"):
+                    page.locator("#sessionInspector summary").click()
                 page.locator("#sessionProviderFilter").select_option("deepseek")
                 expect(page.locator("#sessionRecords")).to_contain_text("deepseek")
                 page.locator("#sessionProviderFilter").select_option("")
@@ -178,6 +189,72 @@ def main():
             server.shutdown();server.server_close();thread.join(timeout=5)
     assert not Path(folder).exists(),"synthetic project not cleaned"
     print("PASS: unified Chromium sockets, full protected proposal cycle, read-only offline, mobile, SessionRef and cleanup")
+
+
+def check_focused_views():
+    """Follow a task from the dashboard and recover from a filtered canvas."""
+    from build_dashboard import build
+    with tempfile.TemporaryDirectory(prefix="rn-focus-") as folder, sync_playwright() as pw:
+        root = Path(folder)
+        init_project(root, "SYNTHETIC focused project")
+        task = add_item(root, kind="Task", title="Check the toy comparison", module="experiment",
+                        next_action="Review synthetic inputs")
+        hypothesis = add_item(root, kind="Hypothesis", title="Pending synthetic claim", module="topic")
+        add_relation(root, task["id"], hypothesis["id"], "depends-on")
+        parked = add_item(root, kind="Idea", title="Parked", module="topic",
+                          next_action="Do not schedule")
+        change_status(root, parked["id"], "lifecycle_status", "parked", "Insufficient toy data",
+                      actor="user", failure_scope="Synthetic example", revival_triggers="New data")
+        before = load(root)
+        dashboard = build(root, require_unified=True)
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 1366, "height": 800})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        try:
+            page.goto(dashboard.as_uri())
+            expect(page.locator("#actionCount")).to_have_text("1")
+            page.locator("#nextSteps .work-row").click()
+            expect(page.locator("#drawerContent")).to_contain_text(task["id"])
+            page.keyboard.press("Escape")
+            expect(page.locator("#nextSteps .work-row")).to_be_focused()
+            page.locator("#role").select_option("mentor")
+            expect(page.locator("#queues > div").first).to_have_id("reviewCard")
+            page.locator('[data-view="items"]').click()
+            expect(page.locator("#hero")).to_be_hidden()
+            page.locator("#search").fill("no such task")
+            expect(page.locator("#itemsEmpty")).to_be_visible()
+            page.locator("#clearItems").click()
+            expect(page.locator("#itemsRows tr")).to_have_count(3)
+            page.go_back()
+            expect(page.locator("#hero")).to_be_visible()
+            page.locator("#nextSteps .work-row").click()
+            page.locator("#locate-item").click()
+            expect(page.locator(".node.selected")).to_contain_text(task["title"])
+            page.locator(".linked-record").click()
+            expect(page.locator(".node.selected")).to_contain_text(hypothesis["title"])
+            page.locator("#clearFilters").click()
+            expect(page.locator("#stageOverview")).to_be_visible()
+            expect(page.locator("#toolbar")).to_be_hidden()
+            expect(page.locator("#semanticParams")).to_be_hidden()
+            page.locator("#task-list button").first.click()
+            expect(page.locator("#details")).to_contain_text("Review synthetic inputs")
+            page.locator("#search").fill("no such task")
+            expect(page.locator("#noResults")).to_be_visible()
+            expect(page.locator("#selection")).to_be_hidden()
+            page.locator("#showAll").click()
+            expect(page.locator(".node")).to_have_count(3)
+            page.locator("#clearFilters").click()
+            page.set_viewport_size({"width": 390, "height": 844})
+            expect(page.locator("#tools")).to_be_hidden()
+            page.locator("#mobileTools").click()
+            expect(page.locator("#tools")).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert not errors, errors
+            assert load(root) == before
+        finally:
+            browser.close()
+    print("PASS: dashboard actions, review order, keyboard, search recovery and mobile tools")
 
 
 def check_offline_lifecycle():
@@ -479,6 +556,7 @@ def check_math_rendering():
 
 if __name__=="__main__":
     main()
+    check_focused_views()
     check_offline_lifecycle()
     check_evolution_workspace()
     check_blueprint_lite()

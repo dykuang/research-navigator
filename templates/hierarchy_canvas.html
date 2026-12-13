@@ -1,28 +1,350 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Research Navigator · Hierarchical Workspace</title>
+<title>Research Navigator · Hierarchical Research Workspace</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:#f1f5f9;color:#20354a}header{background:#18334b;color:white;padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}header a{color:#c6e8ff}button,input,select{font:inherit;padding:6px;border:1px solid #a9bbc9;border-radius:5px;background:white;color:#20354a}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}main{display:grid;grid-template-columns:240px minmax(0,1fr) 270px;height:calc(100vh - 90px)}aside{background:white;padding:12px;overflow:auto}#stage{position:relative;overflow:hidden;background-image:radial-gradient(#b9c8d6 1px,transparent 1px);background-size:20px 20px;touch-action:none}#world{position:absolute;transform-origin:0 0}svg{position:absolute;overflow:visible;pointer-events:none}.node{position:absolute;width:205px;height:110px;padding:9px;border:1px solid #8fa9bc;border-left:5px solid #528ca3;background:white;border-radius:7px;overflow:hidden;cursor:grab;user-select:none}.node.selected{outline:3px solid #387dba;z-index:2}.node.Group{border-left-color:#b58b47}.node.alias{border-style:dashed}.node.inactive{opacity:.65}.node.warn{border-left-color:#b45056}.node strong,.node small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.node small{margin-top:5px;color:#536b80}.tree button{display:block;width:100%;text-align:left;margin:3px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tree .selected{background:#d8eafa}#crumb{display:flex;gap:5px;flex-wrap:wrap;padding:6px;background:white}#notice{font-size:12px;min-height:24px;padding:4px 12px}pre{white-space:pre-wrap;overflow-wrap:anywhere}label{display:block;margin:10px 0 4px}select,input{max-width:100%}#inspector p{overflow-wrap:anywhere} @media(max-width:850px){main{grid-template-columns:160px minmax(0,1fr) 190px}}
-
-/* A compact Blender-inspired editor: type header, sockets, dark canvas. */
-:root{color-scheme:dark}body{background:#202329;color:#dce2ea}header{background:#272b32;border-bottom:1px solid #101217}aside{background:#292d35;border-right:1px solid #171a20}button,input,select,textarea{background:#353b45;color:#edf1f7;border:1px solid #505966;border-radius:4px}button:hover{background:#475262}header a{color:#a8cfff}#crumb{background:#282c33}#notice{background:#202329;color:#aebdce}#stage{background-color:#1c2026;background-image:radial-gradient(#404750 1px,transparent 1px)}.tree .selected{background:#3c5066}
-.node{padding:0;background:#303640;color:#e8edf3;border:1px solid #56616f;border-left:1px solid #56616f;border-radius:7px;overflow:visible;box-shadow:0 4px 12px #0006}.node.selected{outline:2px solid #ecae63;z-index:2}.node.Group{border-left:1px solid #56616f}.node.warn{border-color:#f08b8b}.node.alias{border-style:dashed}.node.draft{border-style:dashed}.node .node-head{height:25px;border-radius:6px 6px 0 0;padding:4px 9px;color:#fff;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--type-color)}.node .node-body{padding:6px 10px}.node strong{font-size:12px}.node small{color:#b5c1ce;font-size:10px}.node .node-body small{margin-top:5px}.node .node-foot{display:flex;justify-content:space-between;gap:4px;color:#b5c1ce;font-size:10px;margin-top:4px}.socket{position:absolute;top:48px;width:15px;height:15px;border-radius:50%;border:2px solid #14171b;background:#a7bdcf;padding:0;cursor:crosshair;z-index:3}.socket.in{left:-8px}.socket.out{right:-8px;background:#edbb79}.socket:hover,.socket.armed{box-shadow:0 0 0 3px #efb765}.node .socket:focus-visible{outline:2px solid #fff}.node .draft-badge{color:#f5c579}#palette{max-width:min(560px,90vw);background:#2b3039;color:#e8edf3;border:1px solid #556477;border-radius:8px;padding:16px}#palette::backdrop{background:#0006}#palette-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:45vh;overflow:auto;margin:10px 0}#palette-list button{text-align:left;padding:9px;border-left:4px solid var(--type-color)}#palette-search,#edit-title,#edit-desc,#edit-status{width:100%;padding:6px}#edit-desc{min-height:85px;resize:vertical}#link-list button{display:block;width:100%;text-align:left;margin:4px 0}#editor-help{font-size:11px;color:#aab7c7}#edge-labels text{font-size:10px;paint-order:stroke;stroke:#1c2026;stroke-width:4px;stroke-linejoin:round}#wire{pointer-events:none}#lines{width:1px;height:1px;left:0;top:0}
-
-/* Group cards are real compound nodes, not merely folders. */
-.node.Group .node-head{background:#77658e}.node.Group .node-body{background:linear-gradient(135deg,#34313d,#303640);border-radius:0 0 6px 6px}.node.Group .node-foot{color:#c6b6e0}.node.drop-target{outline:3px solid #8fdfa9!important;box-shadow:0 0 0 5px #71c99155,0 8px 18px #0007}.node.dragging{z-index:8;opacity:.83;cursor:grabbing}.group-hint{font-size:10px;color:#c8b8e5}.relation-row{border-bottom:1px solid #424b56;padding:7px 0;font-size:12px}.relation-row select{max-width:100%;font-size:11px}.relation-row small{display:block;color:#aab7c7}.relation-row button{font-size:11px}#edge-labels text{font-size:10px;stroke-width:3.5px}#lines .edge-wire{stroke-linecap:round;stroke-linejoin:round}#lines .edge-hit{pointer-events:stroke;cursor:pointer}#lines .edge-wire.edge-hover{stroke-width:3.2}#group-name{width:100%;padding:6px}
-
-.node .node-parameter{font-size:10px;color:#d7e2ef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:13px}.node .node-doc{font-size:10px;color:#9fc8ec;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:13px}.node .node-body{padding:5px 9px}.node .node-body small{margin-top:2px}.node .node-foot{margin-top:2px}.node .node-body .node-doc{margin-top:1px}.node{height:146px}.node .socket{top:66px}#content-edit textarea{display:block;width:100%;min-height:40px;resize:vertical;padding:6px}#content-edit label{font-size:12px}#document-list a{color:#a8cfff;overflow-wrap:anywhere}#document-list p{font-size:11px;margin:4px 0}.detail-note{color:#abb9c8;font-size:11px}#lines .reroute-handle{pointer-events:all;cursor:move;fill:#e1b57b;stroke:#23272d;stroke-width:2}
-
-#edge-editor{margin:10px 0;padding:10px;border:1px solid #d3a365;border-radius:6px;background:#34343a}#edge-editor h3{margin:0 0 8px}#edge-editor input,#edge-editor select,#edge-editor textarea{width:100%;padding:5px}#edge-editor textarea{min-height:60px;resize:vertical}#edge-editor button{margin:6px 3px 0 0}#edge-menu{position:fixed;z-index:100;background:#303640;border:1px solid #68778a;border-radius:6px;box-shadow:0 5px 20px #0008;padding:6px;min-width:196px;max-width:260px}#edge-menu button{display:block;text-align:left;width:100%;border:0;margin:2px 0}#edge-menu .danger,#edge-disconnect{color:#ffb3b3}#edge-menu-title{font-size:11px;color:#c7d1df;padding:4px 6px;overflow-wrap:anywhere}#lines .edge-wire.edge-selected{stroke:#f4d29c;stroke-width:3.3;stroke-opacity:1}#edge-labels text{pointer-events:all;cursor:pointer}#lines .endpoint-handle{pointer-events:all;cursor:grab;fill:#f3d09a;stroke:#1c2026;stroke-width:2.5}#undo-edge{color:#e1c18e}#edge-endpoints{font-size:12px;overflow-wrap:anywhere}#edge-tip{font-size:11px;color:#b6c1ce}
-
-.node.multi-selected{outline:2px solid #8ecbff;z-index:2}#selection-tools{margin:8px 0;border-top:1px solid #505966;padding-top:8px}#selection-tools button{margin:3px 0}#detail .rn-math{color:inherit}#detail [data-rn-rich]{overflow-wrap:anywhere}header{position:relative;z-index:10}
-.node .planning-chip{display:inline-flex;align-items:center;gap:4px;font-size:10px;line-height:14px;max-width:100%;color:#d5dfe9}.planning-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--planning-color,#8996a5);flex:none}.node[data-planning-status="incomplete"]{--planning-color:#d7ac60}.node[data-planning-status="created"]{--planning-color:#9aa9bb}.node[data-planning-status="active"]{--planning-color:#76b6eb}.node[data-planning-status="completed"]{--planning-color:#80c79a}.node[data-planning-status="blocked"]{--planning-color:#e88989}.node[data-planning-status="inactive"]{--planning-color:#808a98}#node-planning-status{width:100%;padding:6px}#planning-edit{border-bottom:1px solid #46515d;padding-bottom:9px;margin-bottom:9px}
-.node .status-row{display:flex;gap:6px;align-items:center;min-width:0;height:17px}.node .status-row small{margin:0}.node .planning-chip{flex-shrink:0}.node .scientific-chip{min-width:0;flex:1;border-left:1px solid #596370;padding-left:5px;opacity:.8}
-.tree .tree-row{display:flex;align-items:center;min-width:0;gap:2px;margin:2px 0}.tree .tree-row button{margin:0}.tree .tree-toggle{width:23px;min-width:23px;padding:3px;text-align:center;background:transparent;border-color:transparent}.tree .tree-toggle:hover{background:#475262}.tree .tree-label{flex:1;min-width:0;padding:5px;text-align:left}.tree .tree-spacer{width:23px;flex:none}.tree .tree-hidden{opacity:.55}.tree .tree-hidden .tree-label{text-decoration:line-through}.tree .tree-scope .tree-label{border-color:#9baed1}.tree .tree-actions{display:flex;gap:4px;margin:7px 0}.tree .tree-actions button{font-size:11px}#view-recovery{margin-top:12px;border-top:1px solid #505966;padding-top:8px}#view-recovery button{display:block;width:100%;text-align:left;margin:3px 0;font-size:11px;overflow-wrap:anywhere}#node-actions button{margin:3px 0;width:100%;text-align:left}#remove{color:#f1b0b0}.node[data-isolated="true"]{border-color:#aabbca}.node .isolation-label{color:#b5c5d6}#node-menu{position:fixed;z-index:101;background:#303640;border:1px solid #68778a;border-radius:6px;box-shadow:0 5px 20px #0008;padding:6px;min-width:196px;max-width:280px}#node-menu button{display:block;text-align:left;width:100%;border:0;margin:2px 0}#node-menu-title{font-size:11px;color:#c7d1df;padding:4px 6px;overflow-wrap:anywhere}
+/* The toolbar and status line size to their contents. Only the panels scroll. */
+:root{color-scheme:dark;--bg:#111b29;--panel:#192537;--line:#314258;--soft:#a9bdd1;--ink:#edf4fd;--accent:#71dfce}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#455771 transparent}
+[hidden]{display:none!important}
+body{margin:0;height:100vh;height:100dvh;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,"Microsoft YaHei",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+button,select,input,textarea{font:inherit;color:inherit;border:1px solid #42556d;border-radius:7px;background:#233349;padding:7px 10px;max-width:100%}
+button,summary{cursor:pointer}button:hover:not(:disabled),summary:hover{background:#324961}
+button:disabled{opacity:.48;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,textarea,select{background:#101d2e;width:100%;padding:8px}
+textarea{resize:vertical;display:block}
+a{color:#9ddedb;text-underline-offset:3px}
+summary{padding:7px 0;color:var(--soft)}
+label{display:block;font-size:13px;color:#c8d6e7;margin:12px 0 5px}
+p,pre{overflow-wrap:anywhere}pre{white-space:pre-wrap;font-size:12px}
+h2,h3,p{margin:0 0 10px}h2{font-size:16px}h3{font-size:14px}
+header,footer,.row,.panel-title,#crumb,.controls{display:flex;align-items:center;gap:8px}
+header,footer{background:var(--panel);padding:11px 18px;gap:12px;flex-wrap:wrap;position:relative;z-index:10}
+header{border-bottom:1px solid var(--line)}
+header strong{font-size:16px;letter-spacing:-.35px}
+.mark{display:block;color:var(--accent);width:26px;height:26px}
+header a{font-size:13px;text-decoration:none;border-left:1px solid #455569;padding-left:14px}
+header a:hover{text-decoration:underline}
+.spacer{flex:1}
+.controls{gap:5px}
+.controls button,.row button,footer button{font-size:13px;white-space:nowrap}
+.plain,.tree button,#crumb button,.controls button:not(.primary){background:transparent;border-color:transparent}
+.primary{background:var(--accent);border-color:var(--accent);color:#092e35;font-weight:700}
+.primary:hover:not(:disabled){background:#9df0e4}
+#undo-edge:disabled{display:none}
+#draft-state{font-size:12px;color:var(--soft)}
+#draft-state.changed,#undo-edge{color:#f6c77d}
+#more{position:relative}
+#more summary{list-style:none;font-size:20px;line-height:20px;padding:6px;border-radius:6px}
+#more>div{position:absolute;right:0;top:100%;padding:14px;width:min(305px,88vw);background:var(--panel);border:1px solid #50617a;border-radius:10px;box-shadow:0 10px 25px #0006}
+#more p{font-size:13px;color:var(--soft)}
+main{display:grid;grid-template-columns:clamp(220px,18vw,292px) minmax(0,1fr) clamp(300px,23vw,380px);min-height:0;position:relative}
+aside{min-width:0;overflow:auto;background:var(--panel);padding:16px;overscroll-behavior:contain}
+#explorer{border-right:1px solid var(--line)}
+#inspector{border-left:1px solid var(--line);overflow-wrap:anywhere;padding-bottom:0}
+.panel-title{justify-content:space-between;margin-bottom:12px}
+.panel-title button{padding:3px 8px}
+.panel-title h2{margin:0}
+#explorer .row{flex-wrap:wrap}
+#explorer .row button{flex:1;padding:7px 5px}
+#tree-search{padding:9px 11px}
+.tree-actions{display:flex;gap:3px;margin:9px 0 4px}
+.tree-actions button{font-size:12px;padding:4px 6px;color:var(--soft)}
+.tree-row{display:flex;align-items:center;gap:1px;margin:2px 0}
+.tree-toggle,.tree-spacer{width:22px;flex:none;padding:3px}
+.tree .tree-label{flex:1;min-width:0;text-align:left;padding:7px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree .selected,.tree .tree-scope .tree-label{background:#25475a;color:#a2f3e8}
+.tree-hidden .tree-label{text-decoration:line-through;opacity:.65}
+.tree .search-hit{display:block;width:100%;white-space:normal;overflow-wrap:anywhere}
+.search-hit small{display:block;color:var(--soft);margin:3px 0}
+#canvas-pane{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}
+#canvas-nav{padding:8px 12px;border-bottom:1px solid var(--line);background:#162133;min-width:0}
+#crumb{flex:1;min-width:0;overflow-x:auto;gap:0}
+#crumb button{font-size:14px;padding:5px 7px;max-width:190px;text-overflow:ellipsis;overflow:hidden;flex:none;color:var(--soft)}
+#crumb button:last-child{font-weight:650;color:var(--ink)}
+#crumb button+button:before{content:"/" / "";margin-right:10px;color:#72899e}
+#stage{position:relative;overflow:hidden;background-color:var(--bg);background-image:radial-gradient(#2a3a50 1px,transparent 1px);background-size:22px 22px;touch-action:none;cursor:grab}
+#stage:active{cursor:grabbing}
+#world{position:absolute;top:0;left:0;transform-origin:0 0}
+#empty{position:absolute;inset:0;display:grid;justify-items:center;align-content:center;text-align:center;padding:18px;overflow:auto;color:var(--soft);cursor:auto}
+#empty h2{font-size:21px;color:var(--ink)}
+#empty .row{flex-wrap:wrap;justify-content:center}
+footer{border-top:1px solid var(--line);padding:6px 14px;z-index:2;color:var(--soft);font-size:12px}
+footer button,footer select{padding:4px 8px;color:var(--ink);width:auto}
+footer label{display:flex;align-items:center;gap:6px;margin:0}
+#notice{flex:1;overflow-wrap:anywhere}
+#zoom{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+#show-explorer,#show-inspector{display:none}
+#scope-list,#switch-view{display:none}
+body.focused main{grid-template-columns:minmax(0,1fr)}
+body.focused aside{display:none}
+body.focused #focus-mode{color:var(--accent);border-color:var(--accent)}
+@media(max-width:1050px){
+  main{grid-template-columns:minmax(0,1fr)}
+  aside{display:none;position:absolute;inset:0 auto 0 0;width:min(340px,94vw);z-index:6;box-shadow:10px 0 25px #0005}
+  #inspector{inset:0 0 0 auto;box-shadow:-10px 0 25px #0005}
+  aside.open{display:block}
+  #focus-mode{display:none}
+  #show-explorer,#show-inspector{display:block}
+  header{gap:6px;padding:8px 10px}
+  header strong{font-size:14px}
+  #draft-state{display:none}
+}
+@media(max-width:720px){
+  header strong{flex:1}
+  header .spacer{display:none}
+  header a{font-size:12px}
+  header .controls{order:1;width:100%;overflow-x:auto}
+  #add-node{margin-left:auto}
+  #canvas-nav,footer{gap:4px;padding:6px}
+  #canvas-nav button,footer button,footer select{font-size:12px;padding:6px}
+  #canvas-nav{flex-wrap:wrap}
+  #switch-view{display:block;margin-left:auto}
+  #stage,#scope-list{grid-area:2 / 1}
+  .list-view #stage{visibility:hidden}
+  .list-view #scope-list{display:block;overflow:auto;padding:12px}
+  .list-view :is(#auto-layout,footer label,footer .controls){display:none}
+  .list-row{display:flex;gap:6px;margin-bottom:10px}
+  .list-row button{text-align:left;background:var(--panel);padding:12px}
+  .list-row button:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+  .list-row button:last-child:not(:first-child){color:var(--accent);font-size:13px}
+  .list-row strong,.list-row small{display:block}
+  .list-row small{color:var(--soft);font-size:13px;margin-top:4px}
+  .list-row [aria-current]{border-color:var(--accent)}
+  #crumb{order:1;flex-basis:100%}
+  #notice{flex-basis:100%;max-height:4.5em;overflow:auto;order:1}
+  footer .controls{margin-left:auto}
+  footer label{font-size:12px}
+  #fit{font-size:12px}
+  @media(max-width:430px){footer label{font-size:0;gap:0}footer select{font-size:12px}}
+}
+/* Keep card and socket geometry aligned with the wire router. */
+.node{position:absolute;width:205px;height:146px;border-radius:11px;background:#1e2e43;border:1px solid #4d637c;box-shadow:0 5px 13px #070e1850;cursor:grab;user-select:none}
+.node:hover{border-color:#9bb5cf}
+.node.selected,.node.multi-selected{outline:2px solid var(--accent);outline-offset:3px;z-index:2}
+.node.multi-selected{outline-color:#8ecbff}
+.node.Group{--type-color:#9f8ad4!important}
+.node .child-preview{margin-top:2px;font-size:12px;color:#c9d5e7}
+.node.warn{border-color:#f08b8b}.node.alias{border-style:dashed}.node.inactive{opacity:.68}
+.node-head{height:27px;border-radius:10px 10px 0 0;padding:5px 11px;background:color-mix(in srgb,var(--type-color) 22%,#18263a);color:color-mix(in srgb,var(--type-color) 45%,white);font-weight:650;font-size:12px}
+.node-body{padding:6px 11px;display:flex;flex-direction:column;height:117px;line-height:15px;overflow:hidden}
+.node-head,.node-body>*:not(.status-row,.node-foot),.scientific-chip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
+.node strong{font-size:14px;line-height:19px}
+.node .status-row{display:flex;gap:6px;min-width:0;margin:1px 0 2px}
+.node .scientific-chip{min-width:0;flex:1;border-left:1px solid #596370;padding-left:5px}
+.node small,.node-parameter,.node-doc,.node-foot{color:#b7cada;font-size:11px}
+.node .node-doc{color:#94d6e8}
+.node-foot{display:flex;justify-content:space-between;margin-top:auto;font-size:11px}
+.draft-badge{color:#e5bb82}
+.node .planning-chip{display:inline-flex;align-items:center;gap:5px;flex:none}
+.planning-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--planning-color,#8996a5)}
+[data-planning-status="incomplete"]{--planning-color:#d7ac60}
+[data-planning-status="active"]{--planning-color:#76b6eb}
+[data-planning-status="completed"]{--planning-color:#80c79a}
+[data-planning-status="blocked"]{--planning-color:#e88989}
+.node[data-isolated="true"]{border-color:#aabbca}
+.node.drop-target{outline:3px solid #8fdfa9;box-shadow:0 0 0 5px #71c99155}
+.node.dragging{z-index:8;opacity:.83;cursor:grabbing}
+.socket{position:absolute;top:66px;width:15px;height:15px;border-radius:50%;border:2px solid var(--bg);background:#a7bdcf;padding:0;cursor:crosshair;z-index:3}
+.socket.in{left:-8px}.socket.out{right:-8px;background:#edbb79}
+.socket:hover,.socket.armed{box-shadow:0 0 0 3px #efb765}
+#lines{position:absolute;overflow:visible;pointer-events:none;width:1px;height:1px;left:0;top:0}
+#edge-labels text{font-size:11px;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;pointer-events:all;cursor:pointer}
+#lines .edge-wire{stroke-linecap:round;stroke-linejoin:round}
+#lines .edge-hit{pointer-events:stroke;cursor:pointer}
+#lines .edge-wire.edge-hover{stroke-width:3.2}
+#lines .edge-wire.edge-selected{stroke:#f4d29c;stroke-width:3.3;stroke-opacity:1}
+#lines .reroute-handle,#lines .endpoint-handle{pointer-events:all;cursor:move;fill:#f3d09a;stroke:var(--bg);stroke-width:2.5}
+#palette{width:min(555px,92vw);background:var(--panel);color:var(--ink);border:1px solid #516581;border-radius:14px;padding:22px}
+#palette::backdrop{background:#070e19ab}
+#palette-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:6px;max-height:45vh;overflow:auto;margin:12px 0}
+#palette-list button{text-align:left;padding:10px;border-left:4px solid var(--type-color)}
+#node-menu,#edge-menu{position:fixed;z-index:101;background:var(--panel);border:1px solid #68778a;border-radius:8px;box-shadow:0 5px 20px #0008;padding:6px;min-width:196px;max-width:280px}
+[role=menu] button{display:block;text-align:left;width:100%;border:0;margin:2px 0}
+#node-menu-title,#edge-menu-title{font-size:12px;color:#c7d1df;padding:4px 6px;overflow-wrap:anywhere}
+.danger,#remove,#edge-disconnect,#delete-selection,#node-menu-remove,#reset{color:#ffb7b7}
+#detail h3,#overview-title{font-size:19px;line-height:1.35}
+#detail .rn-math{color:inherit}
+#detail [data-rn-rich]{overflow-wrap:anywhere}
+#detail details,.detail-note,#edge-tip,#editor-help,#document-list p,.relation-row small,#boundary,#overview p{color:var(--soft);font-size:13px;line-height:1.55}
+#detail details,#document-list p,.detail-note,#edge-tip{margin:6px 0}
+#inspector section,#view-recovery,.relation-row{border-top:1px solid var(--line);padding:15px 0}
+#inspector button:not(.plain),#view-recovery button{margin:4px 0;width:100%}
+#inspector .row button{width:auto}
+#overview-list button,#view-recovery button{text-align:left;overflow-wrap:anywhere}
+#overview-list small{display:block;font-size:12px;color:var(--soft);margin-top:3px}
+#node-summary,#typed-fields textarea{min-height:65px}
+#edit-desc{min-height:82px}
+#node-save{position:sticky;bottom:0;background:var(--panel);padding:8px 0;border-top:1px solid var(--line);z-index:1}
+#node-save button{flex:1}
+#node-save:has(#revert-fields:not([hidden])){border-color:var(--accent)}
+#inspector .panel-title{position:sticky;top:-16px;background:var(--panel);padding:10px 0;z-index:2;margin-top:-10px}
+#inspector{scroll-padding:50px 0 70px}
+#edge-editor textarea{min-height:70px}
+.relation-row small{display:block;margin-bottom:6px}
+#boundary:empty{display:none}
+@media(min-width:1051px){#close-explorer,#close-inspector{display:none}}
 </style></head><body>
-<header><strong>Hierarchical Research Workspace</strong><a href="unified.html">Unified editor</a><button id="starter">+ Blueprint template</button><button id="add-node">+ Node (Shift+A)</button><button id="add">+ Group</button><button id="ref">+ Linked reference</button><label style="margin:0">Relation <select id="relation"></select></label><button id="auto-layout">Auto layout</button><button id="frame-all">Frame all</button><button id="fit">Reset camera</button><button id="undo-all" disabled title="Ctrl+Z">Undo</button><button id="redo-all" disabled title="Ctrl+Shift+Z">Redo</button><button id="undo-edge" disabled>Undo disconnect</button><button id="export">Export draft</button><button id="reset">Discard draft</button></header>
-<div id="crumb"></div><div id="notice" role="status"></div>
-<main><aside><strong>Project Explorer</strong><div class="tree"><div class="tree-actions"><button id="expand-tree">Expand all</button><button id="collapse-tree">Collapse all</button></div><div id="tree"></div></div><section id="view-recovery" hidden><strong>Hidden / isolated in canvas</strong><p class="detail-note">Original research records remain unchanged.</p><div id="recovery-list"></div><button id="restore-view">Restore all view items</button></section></aside><section id="stage" aria-label="Infinite canvas"><div id="world"><svg id="lines"></svg><div id="nodes"></div></div></section><aside id="inspector"><strong>Inspector</strong><section id="edge-editor" hidden><h3>Selected relation</h3><div id="edge-endpoints"></div><p id="edge-tip"></p><div id="edge-fields"><label for="edge-type">Relation type</label><select id="edge-type"></select><label for="edge-label">Display label (optional)</label><input id="edge-label" maxlength="120"><label for="edge-rationale">Rationale / notes</label><textarea id="edge-rationale" maxlength="2000"></textarea><label for="edge-status">Planning status</label><select id="edge-status"></select><button id="edge-save">Apply edge properties</button><button id="edge-disconnect">Disconnect (Delete)</button><button id="edge-reverse">Reverse direction</button></div><div id="canonical-edge-actions" hidden><p class="detail-note">Export an exact proposal; terminal approval is still required. Protected evidence or lifecycle edges are excluded.</p><label for="canonical-type">New relation type</label><select id="canonical-type"></select><label for="canonical-source">Source item</label><select id="canonical-source"></select><label for="canonical-target">Target item</label><select id="canonical-target"></select><label for="canonical-reason">Reason for change</label><textarea id="canonical-reason" maxlength="1000"></textarea><button id="canonical-replace">Export replace proposal</button><button id="canonical-unlink">Export unlink proposal</button></div><button id="hide-canonical-edge" hidden>Hide relation in canvas only</button></section><div id="detail"></div><section id="planning-edit" hidden><h3>Planning status</h3><select id="node-planning-status" aria-label="Node planning status"></select><button id="planning-save">Apply status</button><p id="planning-hint" class="detail-note"></p></section><div id="group-edit" hidden><label for="group-name">Group name</label><input id="group-name" maxlength="200"><button id="group-rename">Rename group</button><p class="group-hint">Drop a node onto this group to move it inside. Double-click to enter. Deleting this group preserves its children.</p></div><div id="draft-edit" hidden><label for="edit-title">Title</label><input id="edit-title" maxlength="200"><label for="edit-desc">Description</label><textarea id="edit-desc" maxlength="20000"></textarea><label for="edit-status">Planning status</label><select id="edit-status"></select><button id="edit-save">Apply draft edit</button><p id="promotion-hint" class="detail-note"></p><button id="copy-draft-id">Copy draft ID for promotion</button></div><section id="content-edit" hidden><h3>Node parameters</h3><p class="detail-note">Workspace annotations, not verified research findings. Shared references use the original node profile.</p><label for="node-summary">Key summary</label><textarea id="node-summary" maxlength="500"></textarea><div id="typed-fields"></div><label for="node-documents">Markdown paths (one per line, project-relative)</label><textarea id="node-documents"></textarea><button id="save-content">Apply parameters</button><div id="document-list"></div></section><h3>Organization</h3><div id="selection-tools" hidden><p id="selection-count"></p><button id="group-selection">Group selected nodes</button><button id="delete-selection">Delete selected drafts / ungroup</button></div><p class="detail-note">Shift-click cards to select multiple nodes in this scope.</p><label for="parent">Move selected node to</label><select id="parent"></select><button id="move">Move</button><section id="node-actions"><button id="isolate">Disconnect all · keep node</button><button id="remove">Delete node / ungroup</button><p id="node-action-hint" class="detail-note"></p></section><h3>Relations</h3><div id="link-list"></div><button id="clear-route" disabled>Reset selected wire route</button><p class="detail-note">Double-click a wire to add a waypoint; drag the dot; right-click it to remove.</p><p>Canvas edits affect workspace metadata only. Referenced files are never removed, moved or overwritten. Canonical research changes require the separate approved workflow.</p><h3>Boundary relations</h3><div id="boundary"></div></aside></main>
+<header>
+  <svg class="mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2 22 12 12 22 2 12Z"/><path d="m8 16 2-6 6-2-2 6z" fill="currentColor"/></svg>
+  <strong>Research Navigator</strong>
+  <a href="unified.html">Unified canvas</a>
+  <div class="spacer"></div>
+  <div class="controls">
+    <button id="undo-all" disabled title="Ctrl+Z">↶ Undo</button>
+    <button id="redo-all" disabled title="Ctrl+Shift+Z">↷ Redo</button>
+    <button id="undo-edge" disabled>Undo disconnect</button>
+    <button id="add-node" class="primary" title="Shift+A">＋ Add node</button>
+    <button id="export">Export draft</button>
+  </div>
+  <span id="draft-state"></span>
+  <details id="more">
+    <summary aria-label="Workspace help and draft options" title="Workspace help and draft options">•••</summary>
+    <div>
+      <h3>Keyboard shortcuts</h3>
+      <p>Shift+A to add a node. Press / to search. Shift-click to select several nodes. Press Esc to close a panel or leave focus mode.</p>
+      <h3>Working offline</h3>
+      <p>Apply edits to the local draft, then export it for import in the terminal. Research records require separate approval. Referenced files are never changed.</p>
+      <button id="reset">Discard draft</button>
+    </div>
+  </details>
+</header>
+<main>
+  <aside id="explorer" aria-label="Project explorer">
+    <div class="panel-title"><h2>Explorer</h2><button id="close-explorer" class="plain" aria-label="Close explorer">×</button></div>
+    <input type="search" id="tree-search" placeholder="Find a node or group   /" aria-label="Search all nodes and groups">
+    <div class="tree">
+      <div class="tree-actions"><button id="expand-tree">Expand all</button><button id="collapse-tree">Collapse all</button></div>
+      <div id="tree"></div>
+    </div>
+    <section id="view-recovery" hidden>
+      <strong>Hidden or isolated</strong><p class="detail-note">Original research records remain unchanged.</p>
+      <div id="recovery-list"></div><button id="restore-view">Restore all view items</button>
+    </section>
+  </aside>
+  <section id="canvas-pane">
+    <div id="canvas-nav" class="row">
+      <button id="show-explorer" aria-controls="explorer" aria-expanded="false">Explorer</button>
+      <nav id="crumb" aria-label="Current group"></nav>
+      <button id="add" title="Create an empty group">＋ Group</button>
+      <button id="starter" title="Insert an editable blueprint in this group">Blueprint</button>
+      <button id="auto-layout" title="Arrange upstream to downstream">Auto layout</button>
+      <button id="focus-mode" aria-pressed="false" title="Hide both panels">Focus mode</button>
+      <button id="show-inspector" aria-controls="inspector" aria-expanded="false">Details</button>
+      <button id="switch-view" aria-controls="scope-list stage">Map</button>
+    </div>
+    <section id="stage" aria-label="Infinite canvas">
+      <div id="world"><svg id="lines"></svg><div id="nodes"></div></div>
+      <div id="empty" hidden>
+        <h2 id="empty-title"></h2>
+        <p id="empty-hint"></p>
+        <div class="row"><button id="first-node" class="primary">＋ Add node</button><button id="first-plan">Start from blueprint</button></div>
+      </div>
+    </section>
+    <section id="scope-list" aria-label="Nodes in this group"></section>
+  </section>
+  <aside id="inspector" aria-label="Selection details">
+    <div class="panel-title"><h2 id="panel-title">In this group</h2><button id="close-inspector" class="plain" aria-label="Close details">×</button></div>
+    <div id="overview">
+      <h3 id="overview-title"></h3>
+      <p id="overview-count"></p><div id="overview-list"></div>
+      <section>
+        <h3>Working on the canvas</h3>
+        <p>Select a node to edit its details. Double-click a group to open it.</p>
+        <p>Drag from a right port to a left port to connect nodes. Choose the relation below the canvas.</p>
+        <p>Shift-click to group or move several nodes together.</p>
+      </section>
+    </div>
+    <section id="edge-editor" hidden>
+      <div id="edge-endpoints">
+      </div>
+      <p id="edge-tip">
+      </p>
+      <div id="edge-fields">
+      <label for="edge-type">Relation type</label>
+      <select id="edge-type">
+      </select>
+      <label for="edge-label">Display label (optional)</label>
+      <input id="edge-label" maxlength="120">
+      <label for="edge-rationale">Rationale / notes</label>
+      <textarea id="edge-rationale" maxlength="2000">
+      </textarea>
+      <label for="edge-status">Planning status</label>
+      <select id="edge-status">
+      </select>
+      <button id="edge-save">Apply edge properties</button>
+      <button id="edge-disconnect">Disconnect (Delete)</button>
+      <button id="edge-reverse">Reverse direction</button>
+      </div>
+      <div id="canonical-edge-actions" hidden>
+      <p class="detail-note">Export an exact proposal; terminal approval is still required. Protected evidence or lifecycle edges are excluded.</p>
+      <label for="canonical-type">New relation type</label>
+      <select id="canonical-type">
+      </select>
+      <label for="canonical-source">Source item</label>
+      <select id="canonical-source">
+      </select>
+      <label for="canonical-target">Target item</label>
+      <select id="canonical-target">
+      </select>
+      <label for="canonical-reason">Reason for change</label>
+      <textarea id="canonical-reason" maxlength="1000">
+      </textarea>
+      <button id="canonical-replace">Export replace proposal</button>
+      <button id="canonical-unlink">Export unlink proposal</button>
+      </div>
+      <button id="hide-canonical-edge" hidden>Hide relation in canvas only</button>
+      </section>
+    <div id="node-form" hidden>
+      <div id="detail"></div>
+      <button id="enter-node">Open group</button>
+      <div id="group-edit" hidden><label for="group-name">Group name</label><input id="group-name" maxlength="200"></div>
+      <div id="draft-edit" hidden>
+        <label for="edit-title">Title</label><input id="edit-title" maxlength="200">
+        <label for="edit-desc">Description</label><textarea id="edit-desc" maxlength="20000"></textarea>
+      </div>
+      <div id="planning-edit">
+        <label for="node-planning-status">Planning status</label>
+        <select id="node-planning-status"></select><p id="planning-hint" class="detail-note"></p>
+      </div>
+      <section id="content-edit">
+        <h3>Node parameters</h3>
+        <label for="node-summary">Key summary</label><textarea id="node-summary" maxlength="500"></textarea>
+        <div id="typed-fields"></div>
+        <label for="node-documents">Markdown files</label>
+        <textarea id="node-documents" placeholder="One project-relative .md path per line"></textarea>
+        <div id="document-list"></div>
+      </section>
+      <div class="row" id="node-save"><button class="primary" id="apply-node" disabled title="Ctrl+Enter">Apply to draft</button><button id="revert-fields" hidden>Cancel</button></div>
+    </div>
+    <section id="organization" hidden>
+      <h3>Organize</h3>
+      <div id="selection-tools" hidden><p id="selection-count"></p><button id="group-selection">Group selected nodes</button><button id="delete-selection">Delete selected drafts / ungroup</button></div>
+      <label for="parent">Move to</label><div class="row"><select id="parent"></select><button id="move">Move</button></div>
+      <button id="ref">＋ Linked reference</button>
+    </section>
+    <section id="relations" hidden><h3>Relations</h3><div id="link-list"></div></section>
+    <section id="routing" hidden>
+      <button id="clear-route" disabled>Reset wire route</button>
+      <p class="detail-note">Double-click a wire to add a waypoint. Drag the dot to adjust or right-click to remove.</p>
+    </section>
+    <section id="node-actions" hidden>
+      <details id="promote"><summary>Promote a draft</summary><p id="promotion-hint" class="detail-note"></p><button id="copy-draft-id">Copy draft ID</button></details>
+      <button id="isolate">Disconnect all · keep node</button><button id="remove">Delete node / ungroup</button>
+      <p id="node-action-hint" class="detail-note"></p>
+    </section>
+    <details id="boundary-section"><summary>Relations outside this group</summary><div id="boundary"></div></details>
+    <p class="detail-note">Draft edits stay in this tab until exported. Research records require separate approval.</p>
+  </aside>
+</main>
+<footer>
+  <label>New link <select id="relation" aria-label="New link type"></select></label>
+  <div id="notice" role="status"></div>
+  <div class="controls">
+    <button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom"></span><button id="zoom-in" aria-label="Zoom in">＋</button>
+    <button id="fit" title="Reset zoom and position">Reset view</button><button id="frame-all">Fit all</button>
+  </div>
+</footer>
 <div id="node-menu" hidden role="menu"><div id="node-menu-title"></div><button id="node-menu-isolate" role="menuitem">Disconnect all · keep node</button><button id="node-menu-remove" role="menuitem">Delete node</button></div><div id="edge-menu" hidden role="menu"><div id="edge-menu-title"></div><button id="menu-edit" role="menuitem">Edit properties</button><button id="menu-reverse" role="menuitem">Reverse direction</button><button id="menu-disconnect" class="danger" role="menuitem">Disconnect · Delete</button><button id="menu-reset-route" role="menuitem">Reset wire route</button></div><dialog id="palette"><strong>Add research node</strong><p id="editor-help">Choose a type. Draft nodes are planning objects, not verified findings.</p><input id="palette-search" placeholder="Search node types"><div id="palette-list"></div><button id="palette-close">Cancel</button></dialog><script id="payload" type="application/json">__RN_HIERARCHY_JSON__</script>
 <script>
 "use strict";
@@ -53,8 +375,11 @@ $("redo-all").onclick=()=>{if(!future.length)return;history.push(checkpoint);res
 function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
 function button(txt,fn){const b=el("button",txt);b.onclick=fn;return b}
 function uid(prefix){return prefix+":"+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("")}
-function notice(msg){$("notice").textContent=msg||("Offline snapshot · research revision "+graph.project_revision+" · hierarchy revision "+doc.revision+(dirty?" · UNSAVED organization draft":""))}
-function transform(){$("world").style.transform="translate("+camera.x+"px,"+camera.y+"px) scale("+camera.z+")"}
+function notice(msg){
+ $("draft-state").textContent=dirty?"Local changes":"Offline";
+ $("draft-state").classList.toggle("changed",dirty);
+ $("notice").textContent=msg||("Offline snapshot · research revision "+graph.project_revision+" · hierarchy revision "+doc.revision+(dirty?" · UNSAVED organization draft":""))}
+function transform(){$("zoom").textContent=Math.round(camera.z*100)+"%";$("world").style.transform="translate("+camera.x+"px,"+camera.y+"px) scale("+camera.z+")"}
 function enter(id){armed=null;selectedWire=null;multi.clear();hideEdgeMenu();hideNodeMenu();if(id!==null&&(!ids().includes(id)||hiddenNode(id)))return;for(let p=id;p!==null;p=parent(p))expanded.add(p);cameras.set(scope,{...camera});scope=id;selected=null;camera=cameras.get(scope)||{x:30,y:30,z:1};render()}
 function select(id,{keepWire=false,keepMulti=false}={}){if(!keepMulti)multi.clear();selected=id;if(!keepWire){selectedWire=null;hideEdgeMenu()}renderInspector();for(const n of $("nodes").children){n.classList.toggle("selected",n.dataset.id===id);n.classList.toggle("multi-selected",multi.has(n.dataset.id))}for(const n of $("tree").querySelectorAll(".tree-label"))n.classList.toggle("selected",n.dataset.id===id);syncEdgeSelection()}
 function ancestry(id){const seen=new Set();while(id!==null){if(seen.has(id))throw Error("Containment cycle");seen.add(id);id=parent(id)}return seen}
@@ -103,11 +428,193 @@ function ensurePositions(children,force=false){
  if(!force)for(const id of children)if(pos(id))reserve(pos(id));
  const rows=new Map();for(const id of children){if(!force&&pos(id))continue;let col=Math.min(3000,ranks.get(id)||0),row=rows.get(col)||0;while(row>4700||occupied.has(key(col,row))){row++;if(row>4700){row=0;col++}}const p={x:col*dx,y:row*dy};rows.set(col,row+1);reserve(p);if(force)setPosition(id,p);else positions.set(layoutKey(scope,id),p)}
 }
+// Canvas navigation is transient. It must never alter the hierarchy or its undo stack.
+const compact=matchMedia("(max-width:1050px)");
+const phone=matchMedia("(max-width:720px)");
+let preferList=true;
+function updateListView(){
+ const list=preferList&&phone.matches&&$("empty").hidden;
+ document.body.classList.toggle("list-view",list);
+ $("switch-view").hidden=!$("empty").hidden;
+ $("switch-view").textContent=list?"Map":"List";
+ if(!list)return;
+ const rows=$("scope-list"),cm=childMap(),fragment=document.createDocumentFragment();
+ for(const id of cm.get(scope)||[]){
+  const n=info(id),kids=cm.get(id)||[],row=el("div",undefined,"list-row");
+  const inspect=button("",()=>{select(id);openPanel("inspector")});
+  inspect.dataset.id=id;
+  if(id===selected)inspect.setAttribute("aria-current","true");
+  const type=payload.node_types[n.type]?.[0]||n.type;
+  const count=kids.length?kids.length+(kids.length===1?" child":" children"):"";
+  inspect.append(el("strong",n.label),el("small",[type,count,planningStatus(id)].filter(Boolean).join(" · ")));
+  row.append(inspect);
+  if(!n.alias&&(kids.length||n.type==="Group")){
+   const open=button("Open",()=>{enter(id);rows.scrollTop=0});
+   open.setAttribute("aria-label","Open "+n.label);row.append(open);
+  }
+  fragment.append(row);
+ }
+ rows.replaceChildren(fragment);
+}
+$("switch-view").onclick=()=>{
+ preferList=!preferList;
+ updateListView();
+ if(!preferList){if(selected&&pos(selected))revealNode(selected);else frameAll()}
+};
+phone.onchange=updateListView;
+function openPanel(id){
+ for(const name of ["explorer","inspector"]){
+  const active=compact.matches&&id===name;
+  $(name).classList.toggle("open",active);
+  $("show-"+name).setAttribute("aria-expanded",String(active));
+ }
+}
+function setFocusMode(active){
+ if(document.body.classList.contains("focused")===active)return;
+ const previous=$("stage").clientWidth;
+ document.body.classList.toggle("focused",active);
+ camera.x+=($("stage").clientWidth-previous)/2;
+ transform();
+ $("focus-mode").textContent=active?"Exit focus":"Focus mode";
+ $("focus-mode").title=active?"Restore both panels":"Hide both panels";
+ $("focus-mode").setAttribute("aria-pressed",String(active));
+}
+function showEditor(){
+ setFocusMode(false);
+ openPanel("inspector");
+}
+for(const name of ["explorer","inspector"]){
+ $("show-"+name).onclick=()=>openPanel($(name).classList.contains("open")?null:name);
+ $("close-"+name).onclick=()=>openPanel(null);
+}
+compact.onchange=()=>{openPanel(null);setFocusMode(false)};
+$("focus-mode").onclick=()=>setFocusMode(!document.body.classList.contains("focused"));
+$("enter-node").onclick=()=>{openPanel(null);enter(selected)};
+$("empty").onpointerdown=e=>e.stopPropagation();
+$("first-node").onclick=()=>$("add-node").click();
+$("first-plan").onclick=()=>$("starter").click();
+document.addEventListener("pointerdown",e=>{
+ if(!e.target.closest("#more"))$("more").open=false;
+ if(!e.target.closest("aside,#show-explorer,#show-inspector"))openPanel(null);
+});
+function revealIfOutside(id){
+ const p=pos(id),x=p.x*camera.z+camera.x,y=p.y*camera.z+camera.y;
+ if(x<0||y<0||x+205*camera.z>$("stage").clientWidth||y+146*camera.z>$("stage").clientHeight)revealNode(id);
+}
+function revealNode(id){
+ const p=pos(id),r=$("stage").getBoundingClientRect();
+ if(!p)return;
+ camera.z=Math.max(.8,Math.min(camera.z,1.25));
+ camera.x=r.width/2-(p.x+102.5)*camera.z;
+ camera.y=r.height/2-(p.y+73)*camera.z;
+ transform();
+}
+function jumpTo(id){
+ if(hiddenNode(id)){notice("Hidden placement · restore it in Explorer");return}
+ $("tree-search").value="";
+ for(let p=parent(id);p!==null;p=parent(p))expanded.add(p);
+ if(scope!==parent(id))enter(parent(id));else renderTree();
+ select(id);revealNode(id);openPanel(phone.matches?"inspector":null);
+ $("tree").querySelector(".selected")?.scrollIntoView({block:"nearest"});
+ $("nodes").querySelector(".selected")?.focus({preventScroll:true});
+}
+function searchTree(tree,query){
+ const matches=all().filter(id=>{
+  const n=info(id);
+  return [n.label,n.type,id,profile(id).summary].some(s=>s?.toLowerCase().includes(query));
+ });
+ tree.append(el("p",matches.length?matches.length+" matches":"No matching nodes. Try a name, type or ID.","detail-note"));
+ for(const id of matches){
+  const n=info(id),b=button(n.label,()=>jumpTo(id)),path=[];
+  for(let p=parent(id);p!==null;p=parent(p))path.unshift(info(p).label);
+  b.className="tree-label search-hit";b.dataset.id=id;
+  b.append(el("small",(hiddenNode(id)?"Hidden · ":"")+(path.join(" / ")||"Project")+" · "+n.type));
+  tree.append(b);
+ }
+}
+$("tree-search").oninput=renderTree;
+$("tree-search").onkeydown=e=>{
+ if(e.key==="Enter"&&!e.isComposing)$("tree").querySelector(".search-hit")?.click();
+ if(e.key==="Escape"){e.stopPropagation();e.preventDefault();$("tree-search").value="";renderTree()}
+};
+function renderOverview(children){
+ $("empty").hidden=!!children.length;
+ updateListView();
+ $("empty-title").textContent=scope?"This group is empty":"Start your research plan";
+ $("empty-hint").textContent=Object.keys(doc.view.hidden_nodes).length?"Restore hidden nodes in Explorer, or add a new node.":"Add one research question or start with an editable plan.";
+ $("overview-title").textContent=scope?info(scope).label:"Project overview";
+ $("overview-count").textContent=children.length+(children.length===1?" node":" nodes")+" in view";
+ const list=$("overview-list");
+ list.replaceChildren();
+ const priority=["blocked","active","incomplete"];
+ const work=all().filter(id=>priority.includes(planningStatus(id))&&visible(id)!==null);
+ if(work.length){
+  list.append(el("h3","Work in progress"));
+  for(const id of work.slice(0,5)){
+   const b=button(info(id).label,()=>jumpTo(id));
+   const group=parent(id);
+   b.append(el("small",planningStatus(id)+(group?" · "+info(group).label:"")));list.append(b);
+  }
+ }else{
+  const groups=children.filter(id=>info(id).type==="Group");
+  if(groups.length)list.append(el("h3","Open a group"));
+  for(const id of groups.slice(0,5))list.append(button(info(id).label,()=>{openPanel(null);enter(id)}));
+ }
+}
+let inspected;
+function updatePanel(n){
+ if(document.body.classList.contains("list-view")){
+  for(const b of $("scope-list").querySelectorAll("[data-id]")){
+   if(b.dataset.id===selected)b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");
+  }
+ }
+ const key=selected||selectedWire||(multi.size?"multiple":"overview");
+ if(inspected!==key){$("inspector").scrollTop=0;inspected=key;$("promote").open=false}
+ $("panel-title").textContent=n?(n.draft?"Draft node":n.alias?"Linked reference":n.type==="Group"?"Group":"Research record"):selectedWire?"Relation":multi.size?"Selection":"Workspace";
+ $("overview").hidden=!!(n||selectedWire||multi.size);
+ $("node-form").hidden=$("node-actions").hidden=!n;
+ $("organization").hidden=!n&&!multi.size;
+ $("relations").hidden=!n||!$("link-list").childElementCount;
+ $("routing").hidden=!selectedWire;
+ $("ref").hidden=$("ref").disabled;
+ $("isolate").hidden=$("isolate").disabled;
+ $("promote").hidden=!n?.draft;
+ $("enter-node").hidden=!n||!!n.alias||(n.type!=="Group"&&!all().some(id=>parent(id)===selected));
+ $("enter-node").textContent=n?.type==="Group"?"Open group":"Open child nodes";
+ resetEditedFields();
+}
+function renderDetails(n){
+ const d=$("detail");d.replaceChildren();
+ if(!n)return;
+ const meta=el("details");
+ meta.append(el("summary",n.type+" · ID and status"),el("p",profileId(selected)));
+ for(const [key,value] of Object.entries(n.statuses||{}))meta.append(el("p",key.replaceAll("_"," ")+" · "+value));
+ d.append(el("h3",n.label),meta);
+ if(n.description){
+  const text=el("p",n.description);
+  text.setAttribute("data-rn-rich","");
+  if(n.draft){
+   const preview=el("details");
+   preview.append(el("summary","Preview description"),text);
+   d.append(preview);
+  }else d.append(text);
+ }
+}
+function zoomBy(factor){
+ const x=$("stage").clientWidth/2,y=$("stage").clientHeight/2;
+ const z=Math.min(4,Math.max(.15,camera.z*factor));
+ camera.x=x-(x-camera.x)*z/camera.z;camera.y=y-(y-camera.y)*z/camera.z;camera.z=z;transform();
+}
+$("zoom-in").onclick=()=>zoomBy(1.2);
+$("zoom-out").onclick=()=>zoomBy(1/1.2);
 function renderTree(){
  const tree=$("tree"),scroll=tree.parentElement.parentElement.scrollTop,cm=childMap(true);tree.replaceChildren();
+ const query=$("tree-search").value.trim().toLowerCase();
+ $("expand-tree").parentElement.hidden=!!query;
+ if(query){searchTree(tree,query);tree.parentElement.parentElement.scrollTop=0;return}
  const stack=[...(cm.get(null)||[])].reverse().map(id=>[id,0]);while(stack.length){const [id,d]=stack.pop(),n=info(id),kids=cm.get(id)||[],open=expanded.has(id),row=el("div",undefined,"tree-row");row.style.paddingLeft=Math.min(95,d*12)+"px";row.classList.toggle("tree-hidden",hiddenNode(id));row.classList.toggle("tree-scope",id===scope);
  if(kids.length||n.type==="Group"){const toggle=button(open?"▾":"▸",()=>{if(open)expanded.delete(id);else expanded.add(id);renderTree()});toggle.className="tree-toggle";toggle.dataset.treeToggle=id;toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-label",(open?"Collapse ":"Expand ")+n.label);row.append(toggle)}else row.append(el("span",undefined,"tree-spacer"));
- const b=button((n.type==="Group"?"▣ ":n.alias?"↗ ":"")+n.label,()=>{if(hiddenNode(id)){notice("Hidden placement · restore it in Hidden / isolated");return}if(scope!==parent(id))enter(parent(id));select(id)});b.className="tree-label";b.dataset.id=id;b.title=n.label;b.classList.toggle("selected",selected===id);b.ondblclick=()=>{if(!n.alias&&!hiddenNode(id)&&(kids.length||n.type==="Group"))enter(id)};row.append(b);tree.append(row);
+ const b=button((n.type==="Group"?"▣ ":n.alias?"↗ ":"")+n.label,()=>{if(hiddenNode(id)){notice("Hidden placement · restore it in Hidden / isolated");return}if(scope!==parent(id))enter(parent(id));select(id);revealNode(id);openPanel(null)});b.className="tree-label";b.dataset.id=id;b.title=n.label;b.classList.toggle("selected",selected===id);b.ondblclick=()=>{if(!n.alias&&!hiddenNode(id)&&(kids.length||n.type==="Group"))enter(id)};row.append(b);tree.append(row);
  if(open)for(const k of [...kids].reverse())stack.push([k,d+1])
  }tree.parentElement.parentElement.scrollTop=scroll
 }
@@ -119,11 +626,26 @@ function forgetPlacement(id,oldParent,newParent){
 }
 function render(){const cm=childMap(), children=cm.get(scope)||[];ensurePositions(children);if(!children.includes(selected)&&selected!==null&&!all().includes(selected))selected=null;
  $("crumb").replaceChildren(button("Project",()=>enter(null)));const chain=[];for(let p=scope;p!==null;p=parent(p))chain.unshift(p);for(const p of chain)$("crumb").append(button(info(p).label,()=>enter(p)));
- renderTree();renderRecovery();
- $("nodes").replaceChildren();children.forEach((id,i)=>{const n=info(id),p=pos(id),kids=cm.get(id)||[],s=n.statuses||{};const cls="node "+(n.type==="Group"?"Group ":"")+(n.alias?"alias ":"")+(n.draft?"draft ":"")+(s.lifecycle_status&&s.lifecycle_status!=="active"?"inactive ":"")+(s.impact_status==="needs-review"||s.workflow_status==="blocked"?"warn ":"");const card=el("div",undefined,cls);card.dataset.id=id;card.dataset.nodeType=n.type;card.dataset.planningStatus=planningStatus(id);card.dataset.isolated=String(own(doc.view.isolated_nodes,id));card.tabIndex=0;card.style.left=p.x+"px";card.style.top=p.y+"px";const meta=payload.node_types[n.type]||[n.type,"·","#778596"];card.style.setProperty("--type-color",meta[2]);card.append(el("div",meta[1]+"  "+meta[0]+(n.alias?" · linked":""),"node-head"));const body=el("div",undefined,"node-body");const statusRow=el("div",undefined,"status-row");statusRow.append(el("small",planningStatus(id)||"Not set","planning-chip"));const scientific=[s.lifecycle_status,s.workflow_status,s.review_status].filter(Boolean).join(" · ");if(scientific){const row=el("small",scientific,"scientific-chip");row.title="Canonical research status · "+scientific;statusRow.append(row)}body.append(el("strong",n.label),statusRow);const foot=el("div",undefined,"node-foot");foot.append(el("span",n.type==="Group"?(kids.length?kids.length+" children":"Empty · drop here"):(kids.length?kids.length+" children":"leaf")),el("span",n.draft?"DRAFT":n.alias?"LINKED":"",n.draft?"draft-badge":""));const details=profile(id);const summary=details.summary||n.description||"";if(summary){const row=el("div",window.RNMath?window.RNMath.compact(summary,85):summary,"node-parameter heading");row.title=summary;body.append(row)}const keys=fieldsFor(id).filter(f=>details.fields[f[0]]).slice(0,2);for(const [key,label] of keys){const raw=label+": "+details.fields[key],row=el("div",window.RNMath?window.RNMath.compact(raw,85):raw,"node-parameter heading");row.title=raw;body.append(row)}if(details.documents.length){const row=el("div","▤ "+details.documents[0]+(details.documents.length>1?" +"+(details.documents.length-1):""),"node-doc");row.title=details.documents.join("\n");body.append(row)}body.append(foot);card.append(body);if(!n.alias){card.append(socket(id,"in"),socket(id,"out"))}card.onclick=e=>{if(e.target.closest(".socket"))return;if(e.shiftKey){if(selected&&parent(selected)===scope)multi.add(selected);if(multi.has(id))multi.delete(id);else multi.add(id);select(null,{keepMulti:true})}else select(id)};card.oncontextmenu=e=>openNodeMenu(id,e);card.ondblclick=()=>{if(!n.alias&&(kids.length||n.type==="Group"))enter(id);else select(id)};card.onkeydown=e=>{if(e.key==="Enter"){if(!n.alias&&(kids.length||n.type==="Group"))enter(id);else select(id)}};card.onpointerdown=e=>{if(e.button!==0||e.target.closest(".socket"))return;e.stopPropagation();if(e.shiftKey)return;select(id);const x=e.clientX,y=e.clientY,ox=p.x,oy=p.y;let moved=false,drop=null;card.setPointerCapture(e.pointerId);
+ $("crumb").scrollLeft=$("crumb").scrollWidth;
+ renderTree();renderRecovery();renderOverview(children);
+ $("nodes").replaceChildren();children.forEach((id,i)=>{const n=info(id),p=pos(id),kids=cm.get(id)||[],s=n.statuses||{};const cls="node "+(n.type==="Group"?"Group ":"")+(n.alias?"alias ":"")+(n.draft?"draft ":"")+(s.lifecycle_status&&s.lifecycle_status!=="active"?"inactive ":"")+(s.impact_status==="needs-review"||s.workflow_status==="blocked"?"warn ":"");const card=el("div",undefined,cls);card.dataset.id=id;card.dataset.nodeType=n.type;card.dataset.planningStatus=planningStatus(id);card.dataset.isolated=String(own(doc.view.isolated_nodes,id));card.tabIndex=0;card.title=n.label;card.style.left=p.x+"px";card.style.top=p.y+"px";const meta=payload.node_types[n.type]||[n.type,"·","#778596"];card.style.setProperty("--type-color",meta[2]);card.append(el("div",meta[1]+"  "+meta[0]+(n.alias?" · linked":""),"node-head"));const body=el("div",undefined,"node-body");const statusRow=el("div",undefined,"status-row");
+ if(planningStatus(id))statusRow.append(el("small",planningStatus(id),"planning-chip"));const scientific=[s.lifecycle_status,s.workflow_status,s.review_status].filter(Boolean).join(" · ");if(scientific){const row=el("small",scientific,"scientific-chip");row.title="Canonical research status · "+scientific;statusRow.append(row)}body.append(el("strong",n.label));
+ if(statusRow.childElementCount)body.append(statusRow);
+ const foot=el("div",undefined,"node-foot");
+ const count=kids.length===1?"1 child":kids.length+" children";
+ const caption=kids.length?count:n.type==="Group"?"Empty · drop here":"";
+ const tag=n.draft?"Draft":n.alias?"Linked":n.type==="Group"?"Double-click to open":"";
+ foot.append(el("span",caption),el("span",tag,n.draft?"draft-badge":""));
+ const details=profile(id);const summary=details.summary||n.description||"";if(summary){const row=el("div",window.RNMath?window.RNMath.compact(summary,85):summary,"node-parameter heading");row.title=summary;body.append(row)}const keys=fieldsFor(id).filter(f=>details.fields[f[0]]).slice(0,2);for(const [key,label] of keys){const raw=label+": "+details.fields[key],row=el("div",window.RNMath?window.RNMath.compact(raw,85):raw,"node-parameter heading");row.title=raw;body.append(row)}if(details.documents.length){const row=el("div","▤ "+details.documents[0]+(details.documents.length>1?" +"+(details.documents.length-1):""),"node-doc");row.title=details.documents.join("\n");body.append(row)}if(n.type==="Group"&&!summary&&!keys.length&&!details.documents.length){
+  for(const child of kids.slice(0,3)){
+   const label=info(child).label,row=el("div","· "+label,"child-preview");
+   row.title=label;body.append(row);
+  }
+ }
+ body.append(foot);card.append(body);if(!n.alias){card.append(socket(id,"in"),socket(id,"out"))}card.onclick=e=>{if(e.target.closest(".socket"))return;if(e.shiftKey){if(selected&&parent(selected)===scope)multi.add(selected);if(multi.has(id))multi.delete(id);else multi.add(id);select(null,{keepMulti:true})}else select(id)};card.oncontextmenu=e=>openNodeMenu(id,e);card.ondblclick=()=>{if(!$("revert-fields").hidden)return;if(!n.alias&&(kids.length||n.type==="Group"))enter(id);else select(id)};card.onkeydown=e=>{if(e.key==="Enter"&&!e.target.closest(".socket")){if(!n.alias&&(kids.length||n.type==="Group"))enter(id);else select(id)}};card.onpointerdown=e=>{if(e.button!==0||e.target.closest(".socket"))return;e.stopPropagation();if(e.shiftKey)return;select(id);const x=e.clientX,y=e.clientY,ox=p.x,oy=p.y;let moved=false,drop=null;card.setPointerCapture(e.pointerId);
  card.onpointermove=ev=>{if(!moved&&Math.hypot(ev.clientX-x,ev.clientY-y)<6)return;moved=true;card.classList.add("dragging");p.x=ox+(ev.clientX-x)/camera.z;p.y=oy+(ev.clientY-y)/camera.z;card.style.left=p.x+"px";card.style.top=p.y+"px";drop=findDropGroup(id,ev.clientX,ev.clientY);highlightDrop(drop);draw(children)};
  card.onpointerup=ev=>{card.onpointermove=null;card.classList.remove("dragging");highlightDrop(null);if(moved&&drop){p.x=ox;p.y=oy;moveNode(id,drop);notice("Moved into "+info(drop).label+" · double-click to enter")}else if(moved){setPosition(id,p);recordHistory();notice()}};
- card.onpointercancel=()=>{card.onpointermove=null;card.classList.remove("dragging");highlightDrop(null);p.x=ox;p.y=oy;card.style.left=p.x+"px";card.style.top=p.y+"px";draw(children)}};$("nodes").append(card)});draw(children);if(!framedScopes.has(scope)){framedScopes.add(scope);if(!cameras.has(scope)&&children.length){const r=$("stage").getBoundingClientRect();if(children.some(id=>pos(id).x+235>r.width||pos(id).y+176>r.height))frameAll()}}transform();select(selected,{keepWire:true,keepMulti:true});notice()}
+ card.onpointercancel=()=>{card.onpointermove=null;card.classList.remove("dragging");highlightDrop(null);p.x=ox;p.y=oy;card.style.left=p.x+"px";card.style.top=p.y+"px";draw(children)}};$("nodes").append(card)});draw(children);if(!framedScopes.has(scope)){framedScopes.add(scope);if(!cameras.has(scope)&&children.length)frameAll()}transform();select(selected,{keepWire:true,keepMulti:true});notice()}
 function findDropGroup(id,x,y){
  const candidates=[...$("nodes").children].filter(card=>card.dataset.id!==id&&own(doc.containers,card.dataset.id)&&!ancestry(card.dataset.id).has(id));
  return candidates.reverse().find(card=>{const b=card.getBoundingClientRect();return x>b.left+8&&x<b.right-8&&y>b.top+8&&y<b.bottom-8})?.dataset.id||null
@@ -294,7 +816,7 @@ function draw(children){
   const hit=svg("path",{class:"edge-hit",d:route.d,stroke:"transparent","stroke-width":12,fill:"none","data-hit-edge":e.id||""});const ht=svg("title");ht.textContent=title.textContent;hit.append(ht);hit.onpointerenter=()=>line.classList.add("edge-hover");hit.onpointerleave=()=>line.classList.remove("edge-hover");hit.onpointerdown=ev=>ev.stopPropagation();hit.onclick=ev=>{ev.stopPropagation();hideEdgeMenu();selectEdge(e.id,ev)};hit.oncontextmenu=ev=>openEdgeMenu(e.id,ev);lines.append(hit);hit.ondblclick=ev=>{ev.stopPropagation();if(!e.id)return;const point=worldPoint(ev);const prior=doc.wire_routes[e.id];const points=prior&&prior.scope===scope?[...prior.points]:[];if(points.length>=12){notice("Maximum 12 waypoints per wire");return}points.push(point);doc.wire_routes[e.id]={scope,points};selectedWire=e.id;$("clear-route").disabled=false;recordHistory();draw(children);notice("Wire waypoint added · drag to adjust, right-click to remove")};if(manual&&manual.scope===scope)manual.points.forEach((p,i)=>{const dot=svg("circle",{class:"reroute-handle",cx:p.x,cy:p.y,r:6,"data-waypoint":i});dot.onpointerdown=ev=>{ev.stopPropagation();ev.preventDefault();dot.setPointerCapture(ev.pointerId);dot.onpointermove=move=>{const point=worldPoint(move);manual.points[i]=point;dot.setAttribute("cx",point.x);dot.setAttribute("cy",point.y);const updated=manualWire(a,b,index,manual.points);line.setAttribute("d",updated.d);hit.setAttribute("d",updated.d)};dot.onpointerup=dot.onpointercancel=()=>{dot.onpointermove=null;recordHistory();draw(children);notice()}};dot.oncontextmenu=ev=>{ev.preventDefault();ev.stopPropagation();manual.points.splice(i,1);if(!manual.points.length)delete doc.wire_routes[e.id];recordHistory();draw(children);notice()};lines.append(dot)});
   const label=svg("text",{x:route.label[0],y:route.label[1]-7+lane*11,fill:color,"text-anchor":"middle"});label.textContent=(e.label||e.type)+(projected?" ↳":"")+(e.draft?" · draft":"");label.setAttribute("data-label-edge",e.id||"");label.onpointerdown=ev=>ev.stopPropagation();label.onclick=ev=>{ev.stopPropagation();selectEdge(e.id,ev)};label.oncontextmenu=ev=>openEdgeMenu(e.id,ev);labels.append(label)
  });
- lines.append(labels);syncEdgeSelection()
+ $("boundary-section").hidden=!$("boundary").childElementCount;lines.append(labels);syncEdgeSelection()
 }
 function connect(from,to){
  if(from===to){armed=null;notice("Cannot link a node to itself");return}
@@ -314,14 +836,92 @@ function renderContent(){
  if(!id)return;const p=profile(id);$("node-summary").value=p.summary;$("node-documents").value=p.documents.join("\n");$("typed-fields").replaceChildren();for(const [key,label,placeholder] of fieldsFor(id)){const l=el("label",label);l.htmlFor="field-"+key;const t=el("textarea");t.id="field-"+key;t.dataset.field=key;t.maxLength=2000;t.placeholder=placeholder;t.value=p.fields[key]||"";$("typed-fields").append(l,t)}
  const files=$("document-list");files.replaceChildren();for(const file of p.documents){const row=el("p");if(payload.document_refs[file]==="available"){const a=el("a",file);a.href=safeHref(file);a.target="_blank";a.rel="noopener noreferrer";row.append(a)}else row.textContent=file+" · "+(payload.document_refs[file]||"not checked until rebuild");files.append(row)}
 }
-$("save-content").onclick=()=>{if(!selected)return;const id=profileId(selected),documents=[...new Set($("node-documents").value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean))];if(documents.length>8||documents.some(p=>!allowedPath(p))){notice("Use up to 8 safe project-relative .md paths");return}const fields={};for(const input of $("typed-fields").querySelectorAll("textarea"))if(input.value.trim())fields[input.dataset.field]=input.value.trim();doc.node_details[id]={summary:$("node-summary").value.trim(),fields,documents};change()};
+// Track touched fields so a status-only edit preserves the original text and metadata.
+const editedFields=new Set();
+function resetEditedFields(){
+ editedFields.clear();
+ $("revert-fields").hidden=true;
+ $("apply-node").disabled=true;
+}
+$("node-form").oninput=event=>{
+ editedFields.add(event.target.id);
+ $("revert-fields").hidden=false;
+ $("apply-node").disabled=false;
+};
+$("node-form").onkeydown=event=>{
+ if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)&&!event.isComposing){
+  event.preventDefault();$("apply-node").click();
+ }
+};
+$("revert-fields").onclick=renderInspector;
+$("apply-node").onclick=()=>{
+ if(!selected||!editedFields.size)return;
+ const owner=profileId(selected),draft=doc.draft_nodes[owner],group=own(doc.containers,selected);
+ const title=draft?$("edit-title"):group?$("group-name"):null;
+ if(title&&!title.value.trim()){notice("Enter a title before applying changes");title.focus();return}
+ const status=$("node-planning-status").value;
+ if((draft||status)&&!payload.draft_status.includes(status))return;
+ if([...editedFields].some(key=>$("content-edit").contains($(key)))){
+  const original=profile(owner),next={...original,fields:{...original.fields}};
+  if(editedFields.has("node-documents")){
+   next.documents=[...new Set($("node-documents").value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean))];
+   if(next.documents.length>8||next.documents.some(p=>!allowedPath(p))){
+    notice("Use up to 8 safe project-relative .md paths");$("node-documents").focus();return;
+   }
+  }
+  for(const input of $("typed-fields").querySelectorAll("textarea")){
+   if(!editedFields.has(input.id))continue;
+   const value=input.value.trim();
+   if(value)next.fields[input.dataset.field]=value;
+   else delete next.fields[input.dataset.field];
+  }
+  if(editedFields.has("node-summary"))next.summary=$("node-summary").value.trim();
+  doc.node_details[owner]=next;
+ }
+ if(group&&editedFields.has("group-name"))doc.containers[selected]=title.value.trim();
+ if(draft&&editedFields.has("edit-title"))draft.title=title.value.trim();
+ if(draft&&editedFields.has("edit-desc"))draft.description=$("edit-desc").value;
+ if(editedFields.has("node-planning-status")){
+  if(draft)draft.status=status;
+  else if(status)doc.node_statuses[owner]=status;
+  else delete doc.node_statuses[owner];
+ }
+ change();
+ notice("Changes applied to this tab · export the draft to keep them");
+};
+// Delay selection until click while editing. A pointer gesture must prompt only once.
+document.addEventListener("pointerdown",event=>{
+ if(editedFields.size&&event.target.closest(".node,.edge-hit,#edge-labels")){
+  event.stopImmediatePropagation();
+ }
+},true);
+function checkPending(event){
+ if(!editedFields.size||event.target.closest("#node-save,#more summary,#focus-mode,#show-inspector,#close-inspector,#show-explorer,#close-explorer,footer,.tree-actions,.tree-toggle"))return;
+ if(!event.target.closest("button,.node,.edge-hit,#edge-labels,#link-list select"))return;
+ if(event.target.matches("#link-list select")&&event.type!=="change")return;
+ if(event.type==="keydown"&&event.key!=="Enter")return;
+ if(confirm("Discard unapplied node edits? Choose Cancel to return to the form.")){
+  resetEditedFields();
+  renderContent();renderPlanning();
+  const draft=doc.draft_nodes[selected];
+  if(draft){$("edit-title").value=draft.title;$("edit-desc").value=draft.description}
+  if(own(doc.containers,selected))$("group-name").value=doc.containers[selected];
+ }else{
+  if(event.target.matches("#link-list select"))event.target.value=doc.draft_edges[event.target.dataset.edge].type;
+  event.preventDefault();event.stopImmediatePropagation();showEditor();
+ }
+}
+for(const name of ["click","contextmenu","keydown","change"])document.addEventListener(name,checkPending,true);
 function renderPlanning(){const n=selected&&info(selected);$("planning-edit").hidden=!n;if(!n)return;const owner=planningOwner(selected),draft=own(doc.draft_nodes,owner);$("node-planning-status").value=planningStatus(selected);$("node-planning-status").querySelector('option[value=""]').disabled=draft;$("planning-hint").textContent=n.alias?"Shared planning status of the original node.":draft?"Independent of node contents; does not verify research.":"Workspace planning annotation only; does not change formal research status."}
-$("planning-save").onclick=()=>{if(!selected||!info(selected))return;const owner=planningOwner(selected),status=$("node-planning-status").value;if(own(doc.draft_nodes,owner)){if(!payload.draft_status.includes(status))return;doc.draft_nodes[owner].status=status}else if(status==="")delete doc.node_statuses[owner];else if(payload.draft_status.includes(status))doc.node_statuses[owner]=status;else return;change();notice("Planning status updated")};
-function renderInspector(){refreshEdgeEditor();renderContent();renderPlanning();$("clear-route").disabled=!(selectedWire&&doc.wire_routes[selectedWire]?.scope===scope);const d=$("detail");d.replaceChildren();const n=selected===null?null:info(selected);if(n){d.append(el("h3",n.label),el("p",n.type+" · "+(n.alias?doc.references[selected].target:selected)),el("pre",JSON.stringify(n.statuses||{},null,2)),el("p",n.description||""));d.lastElementChild.setAttribute("data-rn-rich","");}else d.append(el("p","Select a node"));const group=selected&&own(doc.containers,selected);$("group-edit").hidden=!group;if(group)$("group-name").value=doc.containers[selected];const draft=selected&&doc.draft_nodes[selected];$("draft-edit").hidden=!draft;if(draft){$("edit-title").value=draft.title;$("edit-desc").value=draft.description;$("edit-status").value=draft.status;$("promotion-hint").textContent=payload.public_item_types.includes(draft.type)?"Save/import this workspace draft, then use workspace_handoff.py ROOT promotion --node ID --module MODULE. Terminal approval and reconciliation required.":"Dedicated canonical domain workflow required for this type."}const linkList=$("link-list");linkList.replaceChildren();if(selected){for(const [id,e] of Object.entries(doc.draft_edges)){if(e.from!==selected&&e.to!==selected&&visible(e.from)!==selected&&visible(e.to)!==selected)continue;const row=el("div",undefined,"relation-row");row.append(el("small",(e.from===selected||e.to===selected?"Direct draft":"Projected draft")+" · "+(info(e.from)?.label||e.from)+" → "+(info(e.to)?.label||e.to)));const kind=el("select");kind.setAttribute("aria-label","Edit draft relation type");kind.dataset.edge=id;for(const type of payload.draft_relations)kind.add(new Option(type,type));kind.value=e.type;kind.onchange=()=>{if(!compatiblePort(e.from,kind.value)){kind.value=e.type;notice("Incompatible output type");return}if(Object.entries(doc.draft_edges).some(([other,v])=>other!==id&&v.from===e.from&&v.to===e.to&&v.type===kind.value)){kind.value=e.type;notice("Draft relation already exists");return}e.type=kind.value;change()};const removeLink=button("× Remove draft link",()=>disconnectEdge(id));removeLink.className="draft-link-remove";row.append(kind,removeLink);linkList.append(row)}
+function renderInspector(){refreshEdgeEditor();renderContent();renderPlanning();$("clear-route").disabled=!(selectedWire&&doc.wire_routes[selectedWire]?.scope===scope);const n=selected===null?null:info(selected);
+ renderDetails(n);
+ const group=selected&&own(doc.containers,selected);$("group-edit").hidden=!group;if(group)$("group-name").value=doc.containers[selected];const draft=selected&&doc.draft_nodes[selected];$("draft-edit").hidden=!draft;if(draft){$("edit-title").value=draft.title;$("edit-desc").value=draft.description;$("promotion-hint").textContent=payload.public_item_types.includes(draft.type)?"Save/import this workspace draft, then use workspace_handoff.py ROOT promotion --node ID --module MODULE. Terminal approval and reconciliation required.":"Dedicated canonical domain workflow required for this type."}const linkList=$("link-list");linkList.replaceChildren();if(selected){for(const [id,e] of Object.entries(doc.draft_edges)){if(e.from!==selected&&e.to!==selected&&visible(e.from)!==selected&&visible(e.to)!==selected)continue;const row=el("div",undefined,"relation-row");row.append(el("small",(e.from===selected||e.to===selected?"Direct draft":"Projected draft")+" · "+(info(e.from)?.label||e.from)+" → "+(info(e.to)?.label||e.to)));const kind=el("select");kind.setAttribute("aria-label","Edit draft relation type");kind.dataset.edge=id;for(const type of payload.draft_relations)kind.add(new Option(type,type));kind.value=e.type;kind.onchange=()=>{if(!compatiblePort(e.from,kind.value)){kind.value=e.type;notice("Incompatible output type");return}if(Object.entries(doc.draft_edges).some(([other,v])=>other!==id&&v.from===e.from&&v.to===e.to&&v.type===kind.value)){kind.value=e.type;notice("Draft relation already exists");return}e.type=kind.value;change()};const removeLink=button("× Remove draft link",()=>disconnectEdge(id));removeLink.className="draft-link-remove";row.append(kind,removeLink);linkList.append(row)}
  for(const e of graph.edges){if(e.from!==selected&&e.to!==selected&&visible(e.from)!==selected&&visible(e.to)!==selected)continue;const row=el("div",undefined,"relation-row");row.append(el("span",e.type+" · "+(info(e.from)?.label||e.from)+" → "+(info(e.to)?.label||e.to)),el("small",edgeVisible(e)?"Canonical relation · original protected":"Canonical relation · hidden in this view"),button(edgeVisible(e)?"Hide in canvas":"Inspect original relation",()=>{if(edgeVisible(e))disconnectEdge(e.id);else selectEdge(e.id)}));linkList.append(row)}}$("selection-tools").hidden=!multi.size;$("selection-count").textContent=multi.size+" selected";$("delete-selection").disabled=[...multi].some(id=>canonical.has(id));
- const choices=$("parent");choices.replaceChildren(new Option("Project root",""));for(const id of ids()){if(id!==selected&&!(selected&&ancestry(id).has(selected))&&![...multi].some(m=>m===id||ancestry(id).has(m)))choices.add(new Option(info(id).label,id))}choices.value=selected?(parent(selected)||""):"";$("move").disabled=!n&&!multi.size;$("remove").disabled=!n;$("remove").textContent=!n?"Delete node":n.alias?"Remove linked reference":n.type==="Group"?"Ungroup · keep children":n.draft?"Delete node from canvas":"Hide node in canvas only";$("isolate").disabled=!n||Boolean(n.alias)||n.type==="Group";$("isolate").textContent=n&&own(doc.view.isolated_nodes,selected)?"Restore view connections":"Disconnect all · keep node";$("node-action-hint").textContent=n?(n.draft?"Only workspace metadata is removed. Linked files are never changed.":n.alias?"Removes this reference only; original node and files are unchanged.":n.type==="Group"?"Ungroup preserves child nodes and files.":"Hide or isolate this placement only. Original research data and files stay unchanged."):"Canvas operations never delete, move or overwrite project files." ;$("ref").disabled=!n||(!canonical.has(selected)&&!n.alias)}
-$("add").onclick=()=>{const label=prompt("Group title");if(!label||!label.trim()||label.trim().length>200)return;const id=uid("group");doc.containers[id]=label.trim();doc.parents[id]=scope;selected=id;change()};
-$("ref").onclick=()=>{if(!selected)return;const target=canonical.has(selected)?selected:doc.references[selected]?.target;if(!target)return;const id=uid("ref");doc.references[id]={target,parent:scope};selected=id;change()};
+ const choices=$("parent");choices.replaceChildren(new Option("Project root",""));for(const id of ids()){if(id!==selected&&!(selected&&ancestry(id).has(selected))&&![...multi].some(m=>m===id||ancestry(id).has(m)))choices.add(new Option(info(id).label,id))}choices.value=selected?(parent(selected)||""):"";$("move").disabled=!n&&!multi.size;$("remove").disabled=!n;$("remove").textContent=!n?"Delete node":n.alias?"Remove linked reference":n.type==="Group"?"Ungroup · keep children":n.draft?"Delete node from canvas":"Hide node in canvas only";$("isolate").disabled=!n||Boolean(n.alias)||n.type==="Group";$("isolate").textContent=n&&own(doc.view.isolated_nodes,selected)?"Restore view connections":"Disconnect all · keep node";$("node-action-hint").textContent=n?(n.draft?"Only workspace metadata is removed. Linked files are never changed.":n.alias?"Removes this reference only; original node and files are unchanged.":n.type==="Group"?"Ungroup preserves child nodes and files.":"Hide or isolate this placement only. Original research data and files stay unchanged."):"Canvas operations never delete, move or overwrite project files." ;$("ref").disabled=!n||(!canonical.has(selected)&&!n.alias);
+ updatePanel(n);
+}
+$("add").onclick=()=>{const label=prompt("Group title");if(!label||!label.trim()||label.trim().length>200)return;const id=uid("group");doc.containers[id]=label.trim();doc.parents[id]=scope;selected=id;change();revealIfOutside(id)};
+$("ref").onclick=()=>{if(!selected)return;const target=canonical.has(selected)?selected:doc.references[selected]?.target;if(!target)return;const id=uid("ref");doc.references[id]={target,parent:scope};selected=id;change();revealIfOutside(id)};
 function reparentMany(items,p){if(items.some(id=>!all().includes(id)||p===id||p&&ancestry(p).has(id))){notice("Cannot create containment cycle");return false}for(const id of items){const old=parent(id);if(old===p)continue;forgetPlacement(id,old,p);if(own(doc.references,id))doc.references[id].parent=p;else doc.parents[id]=p}selected=null;multi.clear();change();return true}
 $("move").onclick=()=>{if(multi.size)reparentMany([...multi],$("parent").value||null);else if(selected)moveNode(selected,$("parent").value||null)};
 $("group-selection").onclick=()=>{if(!multi.size)return;const name=prompt("Group title");if(!name||!name.trim()||name.trim().length>200)return;const items=[...multi],id=uid("group");doc.containers[id]=name.trim();doc.parents[id]=scope;reparentMany(items,id)};
@@ -364,23 +964,41 @@ $("export").onclick=()=>{cleanView();const exported=JSON.parse(JSON.stringify(do
 $("reset").onclick=()=>{if(dirty&&!confirm("Discard organization draft?"))return;doc=JSON.parse(original);normalize();history.length=0;future.length=0;checkpoint=JSON.stringify(doc);baseline=checkpoint;historyButtons();dirty=false;armed=null;selectedWire=null;lastDisconnected=null;$("undo-edge").disabled=true;hideEdgeMenu();positions.clear();cameras.clear();framedScopes.clear();for(const [k,v] of Object.entries(doc.cameras))cameras.set(k==="root"?null:k,{...v});multi.clear();expanded.clear();scope=null;selected=null;camera={...(cameras.get(null)||{x:30,y:30,z:1})};render()};
 $("fit").onclick=()=>{camera={x:30,y:30,z:1};transform()};
 $("clear-route").onclick=()=>{if(selectedWire&&doc.wire_routes[selectedWire]?.scope===scope){delete doc.wire_routes[selectedWire];change()}};
-function frameAll(){const nodes=childMap().get(scope)||[];if(!nodes.length)return;const p=nodes.map(pos),left=Math.min(...p.map(v=>v.x)),top=Math.min(...p.map(v=>v.y)),right=Math.max(...p.map(v=>v.x+205)),bottom=Math.max(...p.map(v=>v.y+146)),r=$("stage").getBoundingClientRect(),z=Math.min(1,Math.max(.15,Math.min((r.width-60)/(right-left),(r.height-60)/(bottom-top))));camera={x:(r.width-(right-left)*z)/2-left*z,y:(r.height-(bottom-top)*z)/2-top*z,z};transform()}
+function frameAll(){
+ const nodes=childMap().get(scope)||[];
+ if(!nodes.length)return;
+ const p=nodes.map(pos),r=$("stage").getBoundingClientRect();
+ const bounds=$("lines").getBBox();
+ const left=Math.min(bounds.x,...p.map(v=>v.x)),top=Math.min(bounds.y,...p.map(v=>v.y));
+ const right=Math.max(bounds.x+bounds.width,...p.map(v=>v.x+205));
+ const bottom=Math.max(bounds.y+bounds.height,...p.map(v=>v.y+146));
+ const z=Math.min(1,Math.max(.15,Math.min((r.width-48)/(right-left),(r.height-48)/(bottom-top))));
+ camera={x:(r.width-(right-left)*z)/2-left*z,y:(r.height-(bottom-top)*z)/2-top*z,z};
+ transform();
+}
 $("frame-all").onclick=frameAll;
-$("auto-layout").onclick=()=>{ensurePositions(childMap().get(scope)||[],true);recordHistory();render();notice("Auto layout applied · upstream to downstream · export to persist")};
+$("auto-layout").onclick=()=>{ensurePositions(childMap().get(scope)||[],true);recordHistory();render();frameAll();notice("Auto layout applied · upstream to downstream · export to persist")};
 $("stage").onwheel=e=>{e.preventDefault();const r=$("stage").getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,z=Math.min(4,Math.max(.15,camera.z*Math.exp(-e.deltaY*.001)));camera.x=x-(x-camera.x)*z/camera.z;camera.y=y-(y-camera.y)*z/camera.z;camera.z=z;transform()};
 $("stage").onpointerdown=e=>{if(e.button!==0)return;const x=e.clientX,y=e.clientY,ox=camera.x,oy=camera.y;$("stage").setPointerCapture(e.pointerId);$("stage").onpointermove=ev=>{camera.x=ox+ev.clientX-x;camera.y=oy+ev.clientY-y;transform()};$("stage").onpointerup=$("stage").onpointercancel=()=>{$("stage").onpointermove=null}};
 for(const type of payload.draft_relations)$("relation").add(new Option(type,type));
 $("node-planning-status").add(new Option("Not set",""));
-for(const status of payload.draft_status){$("edit-status").add(new Option(status,status));$("node-planning-status").add(new Option(status,status))}
-function createDraft(type){if(type==="Group"){const id=uid("group");doc.containers[id]="Group";doc.parents[id]=scope;selected=id;$("palette").close();change();$("group-name").focus();$("group-name").select();return}const id=uid("draft");doc.draft_nodes[id]={type,title:payload.node_types[type][0],description:"",status:"created"};doc.parents[id]=scope;selected=id;$("palette").close();change();$("edit-title").focus();$("edit-title").select()}
-function palette(){const query=$("palette-search").value.toLowerCase();$("palette-list").replaceChildren();for(const type of ["Group",...payload.draft_types]){const meta=payload.node_types[type];if(!(type+" "+meta[0]).toLowerCase().includes(query))continue;const b=button(meta[1]+"  "+meta[0],()=>createDraft(type));b.style.setProperty("--type-color",meta[2]);b.dataset.type=type;$("palette-list").append(b)}}
+for(const status of payload.draft_status){$("node-planning-status").add(new Option(status,status))}
+function createDraft(type){showEditor();if(type==="Group"){const id=uid("group");doc.containers[id]="Group";doc.parents[id]=scope;selected=id;$("palette").close();change();revealIfOutside(id);$("group-name").focus();$("group-name").select();return}const id=uid("draft");doc.draft_nodes[id]={type,title:payload.node_types[type][0],description:"",status:"created"};doc.parents[id]=scope;selected=id;$("palette").close();change();revealIfOutside(id);$("edit-title").focus();$("edit-title").select()}
+function palette(){const query=$("palette-search").value.toLowerCase();$("palette-list").replaceChildren();for(const type of ["Group",...payload.draft_types]){const meta=payload.node_types[type];if(!(type+" "+meta[0]).toLowerCase().includes(query))continue;const b=button(meta[1]+"  "+meta[0],()=>createDraft(type));b.style.setProperty("--type-color",meta[2]);b.dataset.type=type;$("palette-list").append(b)}
+ if(!$("palette-list").childElementCount)$("palette-list").append(el("p","No matching type. Try Idea, Task or Group."));
+}
+$("palette-search").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)$("palette-list").querySelector("button")?.click()};
 $("add-node").onclick=()=>{$("palette-search").value="";palette();$("palette").showModal();$("palette-search").focus()};$("palette-search").oninput=palette;$("palette-close").onclick=()=>$("palette").close();
-$("group-rename").onclick=()=>{if(!own(doc.containers,selected))return;const label=$("group-name").value.trim();if(!label)return;doc.containers[selected]=label;change()};
 $("copy-draft-id").onclick=async()=>{if(!selected||!doc.draft_nodes[selected])return;try{await navigator.clipboard.writeText(selected);notice("Draft ID copied")}catch(_){notice("Draft ID: "+selected)}};
-$("edit-save").onclick=()=>{if(!own(doc.draft_nodes,selected))return;const title=$("edit-title").value.trim();if(!title)return;Object.assign(doc.draft_nodes[selected],{title,description:$("edit-desc").value,status:$("edit-status").value});change()};
 $("starter").onclick=()=>{if(!confirm("Add a new editable blueprint group? Existing nodes are preserved. Grilling is not required."))return;const group=uid("group"),mapping={};doc.containers[group]="Research blueprint (starter)";doc.parents[group]=scope;doc.node_details[group]={summary:"Editable planning template; not scientific findings.",fields:{purpose:"Research blueprint"},documents:[]};for(const row of payload.starter_template.nodes){const id=uid("draft");mapping[row.key]=id;doc.draft_nodes[id]={type:row.type,title:row.title,description:"",status:"created"};doc.parents[id]=group}for(const row of payload.starter_template.edges)doc.draft_edges[uid("draft-link")]={from:mapping[row.from],to:mapping[row.to],type:row.type};change();enter(group);notice("Starter blueprint created · edit or remove any draft node")};
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(wireDragCancel)wireDragCancel();hideEdgeMenu();hideNodeMenu();armed=null;notice();return}if(e.target.closest("input,textarea,select,dialog"))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();$(e.shiftKey?"redo-all":"undo-all").click();return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();$("redo-all").click();return}if(e.shiftKey&&e.key.toLowerCase()==="a"){e.preventDefault();$("add-node").click()}else if(e.key==="Delete"){if(selectedWire){e.preventDefault();disconnectEdge(selectedWire)}else if(multi.size){e.preventDefault();$("delete-selection").click()}else if(!$("remove").disabled){e.preventDefault();$("remove").click()}}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){
+ if($("palette").open)return;
+ if($("more").open){$("more").open=false;return}
+ openPanel(null);setFocusMode(false);
+ if(wireDragCancel)wireDragCancel();hideEdgeMenu();hideNodeMenu();armed=null;notice();return}if(e.target.closest("input,textarea,select,dialog"))return;
+ if(e.key==="/"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();setFocusMode(false);openPanel("explorer");$("tree-search").focus();$("tree-search").select();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();$(e.shiftKey?"redo-all":"undo-all").click();return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();$("redo-all").click();return}if(e.shiftKey&&e.key.toLowerCase()==="a"){e.preventDefault();$("add-node").click()}else if(e.key==="Delete"){if(selectedWire){e.preventDefault();disconnectEdge(selectedWire)}else if(multi.size){e.preventDefault();$("delete-selection").click()}else if(!$("remove").disabled){e.preventDefault();$("remove").click()}}});
 $("stage").addEventListener("contextmenu",e=>{if(!e.defaultPrevented&&!e.target.closest(".node,.edge-hit,#edge-labels,.reroute-handle,.endpoint-handle")){e.preventDefault();$("add-node").click()}});
-window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{if(dirty||editedFields.size){e.preventDefault();e.returnValue=""}});
 render();
 </script></body></html>

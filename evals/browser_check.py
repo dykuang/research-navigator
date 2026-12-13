@@ -8,7 +8,9 @@ def main():
     ap=argparse.ArgumentParser();ap.add_argument("html");ap.add_argument("--screenshot");a=ap.parse_args()
     path=Path(a.html).resolve()
     with sync_playwright() as p:
-        browser=p.chromium.launch(headless=True,executable_path='/usr/bin/chromium',args=['--no-sandbox','--disable-dev-shm-usage'])
+        chromium = Path('/usr/bin/chromium')
+        browser=p.chromium.launch(headless=True,executable_path=str(chromium) if chromium.is_file() else None,
+                                  args=['--no-sandbox','--disable-dev-shm-usage'])
         page=browser.new_page(viewport={"width":1440,"height":930},device_scale_factor=1)
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
@@ -36,8 +38,9 @@ def main():
         assert page.locator('#relationSvg g').count()==11
         page.locator('[data-view="history"]').click()
         assert page.locator('#events .event').count()>10
-        page.locator('#role').select_option('mentor')
+        assert page.locator('#role').is_hidden()
         page.locator('[data-view="overview"]').click()
+        page.locator('#role').select_option('mentor')
         assert '导师审批' in page.locator('#priorityTitle').inner_text()
         assert not errors, 'JS runtime errors: '+repr(errors)
         if a.screenshot:page.screenshot(path=str(Path(a.screenshot).resolve()),full_page=True)
