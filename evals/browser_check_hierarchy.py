@@ -154,6 +154,16 @@ def main(screenshots=None):
                     page.mouse.down()
                     page.mouse.move(b["x"]+b["width"]/2,b["y"]+b["height"]/2,steps=12)
                     page.mouse.up()
+                # Flow direction differs from stored semantic direction for dependencies.
+                assert "Times New Roman" in page.locator("body").evaluate("(n)=>getComputedStyle(n).fontFamily")
+                page.locator("#relation").select_option("depends-on")
+                drag_link(group,peer)
+                dependency=page.locator('#lines path[data-relation="depends-on"][stroke-dasharray]')
+                expect(dependency).to_have_count(1)
+                expect(dependency).to_have_attribute("data-flow-source",group.get_attribute("data-id"))
+                expect(dependency).to_have_attribute("data-flow-target",peer_id)
+                assert dependency.get_attribute("stroke")=="#79b8ff"
+                page.locator("#link-list .draft-link-remove").click()
                 page.locator("#relation").select_option("precedes")
                 drag_link(group,peer)
                 expect(page.locator('#lines path[data-relation="precedes"][stroke-dasharray]')).to_have_count(1)
