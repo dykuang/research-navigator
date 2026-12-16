@@ -256,7 +256,8 @@ def live_classic_navigation(browser):
                 denied=page.request.get(origin+"/api/dashboard")
                 assert denied.status==403, "Unauthenticated API disclosed project metadata"
                 page.get_by_role("link",name="返回经典工作台").click()
-                page.get_by_text("导航回退用户",exact=True).wait_for(timeout=5000)
+                expect(page.locator("#project-name")).to_have_text("导航回退用户", timeout=5000)
+                expect(page.locator("#heroTitle")).to_have_text("导航回退用户", timeout=5000)
                 assert page.locator("#relationSvg").count()==1
                 assert page.locator("#rn-data").text_content()=="null"
                 page.locator('[data-view="graph"]').click()
